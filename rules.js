@@ -1,4 +1,3 @@
-import {heroes,heroQs} from './kahraman.js'
 export const animals='Kaplan Fil Tavşan Kurbağa Aslan Panda Civciv Tilki Domuz Koala Zürafa Penguen Ayı Timsah Kedi Maymun İnek Fare Köpek Baykuş Arı Koyun Geyik Balık'.split(' ')
 
 export const ids=animals.map((a,i)=>i)
@@ -32,8 +31,8 @@ export const qs=[
  ['Adımın içinde i harfi var mı?',1,6,7,13,14,16,22],
  ['Adım 5 harften uzun mu?',0,2,3,6,10,11,13,15,19]
 ]
-export const namesFor=g=>g?.mode==='custom'?g.names:g?.mode==='heroes'?heroes:animals
-export const questionsFor=g=>g?.mode==='custom'?g.qs:g?.mode==='heroes'?heroQs:qs
+export const namesFor=g=>g?.mode==='custom'?g.names:animals
+export const questionsFor=g=>g?.mode==='custom'?g.qs:qs
 export const answer=(q,id,g)=>questionsFor(g)[q].includes(id)?'Evet':'Hayır'
 export const clean=(a,l=16)=>String(a||'').replace(/[<>\x00-\x1f\u202a-\u202e]/g,'').trim().slice(0,l)
 export const angles=[0,Math.PI,Math.PI/2,-Math.PI/2]
@@ -102,7 +101,7 @@ export function apply(g,i,a){
   if(type==='sit'){p.sit=!p.sit;p.walk=false;return}
   if(type==='mode'){
    if(i!==g.host)fail('Desteyi oda sahibi seçer.')
-   if(['heroes','animals'].includes(a.mode)&&g.mode!==a.mode){g.mode=a.mode;delete g.names;delete g.qs;g.step++}
+   if(a.mode==='animals'&&g.mode!==a.mode){g.mode=a.mode;delete g.names;delete g.qs;g.step++}
    return
   }
   if(type==='start'){

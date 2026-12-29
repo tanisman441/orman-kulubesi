@@ -1,7 +1,6 @@
 import {T,PI,TAU,cos,sin,tex,group,box,egg,cyl,ring,bar,line,plane,ao,batch,mat} from './art.js'
 import {animals,ids,angles,colors} from './rules.js'
 import {chair} from './room.js'
-import {heroes} from './kahraman.js'
 const ink='#432719',cream='#ffedc3',gold='#e0a143',walnut='@#63301e',oak='@#b25f2d'
 const palette=['#ef973c','#94b6bf','#fff8ee','#88bf52','#f7b13d','#fffdf2','#ffd650','#e97a33','#ffad9e','#98a6b0','#fabc51','#303641','#b97840','#6db976','#faad58','#a8663f','#fff9e7','#adadba','#d99851','#af6837','#ffd13a','#fff9e8','#c9884d','#51baca']
 function artwork(g,i){
@@ -86,19 +85,11 @@ export function makeDeck(){
   g.fillStyle='#a85d27';g.fillRect(0,0,128,152);g.strokeStyle='#ffd889';g.lineWidth=5;g.strokeRect(9,9,110,134)
   g.fillStyle='#ffdea2';g.font='bold 95px Georgia';g.textAlign='center';g.fillText('?',64,108)
  })})
- const hero=heroes.map(()=>tex(256,306,g=>{g.fillStyle='#efe0bd';g.fillRect(0,0,256,306)})),animal=images.slice(),backs=[back.map,tex(128,152,g=>{
+ const animal=images.slice(),backs=[back.map,tex(128,152,g=>{
   const d=g.createLinearGradient(0,0,127,150);d.addColorStop(0,'#302565');d.addColorStop(1,'#100c30');g.fillStyle=d;g.fillRect(0,0,128,152);g.strokeStyle='#ffc95d';g.lineWidth=6;g.strokeRect(4,4,120,144)
   g.fillStyle='#ffdf80';g.fill(new Path2D('M76 20 L29 84 L58 84 L49 136 L100 63 L70 63 Z'))
  })]
- const sheet=new Image()
- sheet.onload=()=>hero.forEach((t,i)=>{
-  const g=t.image.getContext('2d'),w=sheet.naturalWidth/8,h=sheet.naturalHeight/3
-  g.imageSmoothingQuality='high';g.drawImage(sheet,i%8*w,Math.floor(i/8)*h,w,h*.955,6,6,244,250)
-  g.strokeStyle='#c98a2c';g.lineWidth=6;g.strokeRect(3,3,250,300)
-  g.fillStyle='#2c1c4d';g.fillRect(6,254,244,46);g.fillStyle='#ffe6a3';g.textAlign='center';g.font='bold 34px "Trebuchet MS",Arial';g.fillText(heroes[i],128,289,232);t.needsUpdate=true
- })
- sheet.src='./kahraman.jpg'
- const own=heroes.map(()=>tex(256,306,g=>{g.fillStyle='#2c1c4d';g.fillRect(0,0,256,306)})),pics=[]
+ const own=ids.map(()=>tex(256,306,g=>{g.fillStyle='#2c1c4d';g.fillRect(0,0,256,306)})),pics=[]
  function paint(i){
   const t=own[i],g=t.image.getContext('2d');g.fillStyle='#2c1c4d';g.fillRect(0,0,256,306)
   if(pics[i])g.drawImage(pics[i],6,6,244,249)
@@ -111,8 +102,8 @@ export function makeDeck(){
    const k=names.join();if(k===last)return;last=k;ownNames=this.names=names;back.map=backs[1]
    ids.forEach(i=>{paint(i);images[i]=own[i];fronts[i].map=own[i]});return
   }
-  if(mode===last)return;last=mode;const h=mode==='heroes';this.names=h?heroes:animals
-  back.map=backs[+h];ids.forEach(i=>{images[i]=h?hero[i]:animal[i];fronts[i].map=images[i]})
+  if(last==='animals')return;last='animals';this.names=animals
+  back.map=backs[0];ids.forEach(i=>{images[i]=animal[i];fronts[i].map=animal[i]})
  }}
 }
 export function board(root,deck,index){

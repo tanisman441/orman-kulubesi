@@ -19,6 +19,7 @@ function openRoom(code){
  let old=null;try{old=JSON.parse(read('orman-oda-'+code))}catch{}
  const r={g:old?.g||roomState(),code:old?code:key(),keys:old?.keys||[],peers:[],cleanup:[],links:new Set(),invite:''}
  upgrade(r.g)
+ if(r.g.mode==='heroes')r.g.mode='animals'
  if(r.g.mode==='custom')try{r.pics=JSON.parse(read('orman-resimler'))}catch{}
  r.deck=w=>{if(r.g.mode==='custom')r.pics?.forEach((pic,i)=>w.send(JSON.stringify({type:'deck',i,pic})))}
  const all=m=>{const t=JSON.stringify(m);r.peers.forEach(w=>w?.send(t))}

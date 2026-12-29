@@ -49,7 +49,7 @@ function draw(){
  const i=s.you,me=s.people[i],list=active(s),host=s.host===i,alone=list.length===1,turn=s.turn===i&&!s.pending,other=s.people[s.turn],lobby=s.phase==='lobby'
  if(!turn||lobby||s.phase==='done')guessing=false
  $('modebar').hidden=!lobby
- for(const k of ['animals','heroes','custom']){$(k).disabled=!host;$(k).classList.toggle('selected',(s.mode||'animals')===k)}
+ for(const k of ['animals','custom']){$(k).disabled=!host;$(k).classList.toggle('selected',(s.mode||'animals')===k)}
  $('club').innerHTML=icon('paw')+(lobby?list.length+' / 4':s.round+'. Tur  ·  '+me.score+' puan')
  $('invite').innerHTML=icon('user')+'Davet et'
  $('chat').innerHTML=icon('chat')+'<span>Sohbet</span>'
@@ -207,8 +207,8 @@ function saveName(v){
 }
 function useOwn(){close();if(!setDeck(ozel.deal()))notify('Oda hazırlanıyor, birazdan tekrar dene.')}
 function ownCards(){
- panel('own','Kendi kartlarım','<p>Bilgisayarından en az 24 resim seç. Dosyanın adı kartın adı olur. Klasörü açıp Ctrl+A ile hepsini seçebilirsin.</p><input type="file" id="files" multiple accept="image/*,.txt"><p id="fileState">'+(ozel.pool?ozel.pool.cards.length+' kartın hazır.':'')+'</p><p>Resimler siteye yüklenmez, yalnızca bu odadaki arkadaşlarına gider.</p>')
- if(ozel.pool){action('content','Bu kartlarla oyna',useOwn,'gold');action('content','Çizim kahramanlarla oyna',()=>{close();send('mode',{mode:'heroes'})})}
+ panel('own','Süper Kahraman kartları','<p>Bilgisayarından en az 24 resim seç. Dosyanın adı kartın adı olur. Klasörü açıp Ctrl+A ile hepsini seçebilirsin.</p><input type="file" id="files" multiple accept="image/*,.txt"><p id="fileState">'+(ozel.pool?ozel.pool.cards.length+' kartın hazır.':'')+'</p><p>Resimler siteye yüklenmez, yalnızca bu odadaki arkadaşlarına gider.</p>')
+ if(ozel.pool)action('content','Yeni 24 kart dağıt',useOwn,'gold')
  $('files').onchange=async e=>{
   $('fileState').textContent='Kartlar hazırlanıyor…'
   try{await ozel.read(e.target.files);useOwn()}catch(x){if($('fileState'))$('fileState').textContent=x.message}
@@ -299,14 +299,14 @@ function connect(){
 function bind(){
  $('club').onclick=players;$('invite').onclick=invitation;$('chat').onclick=chat
  $('animals').onclick=()=>send('mode',{mode:'animals'})
- $('heroes').onclick=()=>ozel.pool&&!local?useOwn():send('mode',{mode:'heroes'})
- $('custom').onclick=ownCards
+
+ $('custom').onclick=()=>ozel.pool&&s.mode!=='custom'?useOwn():ownCards()
  $('slap').onclick=()=>stage.slap()
  $('wave').onclick=()=>send('wave');$('sound').onclick=()=>{audio=!audio;sound();draw()}
  $('screen').onclick=async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen()}catch{notify('Tam ekran için F11 tuşunu kullan.')}}
  $('book').onclick=()=>panel('book','Tur geçmişi','<div class="list">'+(s.history.slice().reverse().map(h=>'<div><small>'+esc(s.people[h.i]?.name)+'</small><br>'+esc(h.text)+' <b>'+esc(h.reply||'')+'</b></div>').join('')||'<p>Henüz hamle yok.</p>')+'</div>')
  $('help').onclick=()=>{
-  panel('help','Ben Kimim?','<div class="list"><div><b>Bak</b> Ekrana bir kez tıkla, sonra fareyi oynatman yeter. Esc fareyi geri verir. Telefonda sürükle.</div><div><b>Yürü</b> WASD veya sol çubuk. R ile otur, kalk.</div><div><b>E ile tokat</b> at, uyuyanı dürt. Üst üste yedikçe yüzü yavaşça morarır, sonra kendiliğinden geçer.</div><div><b>Fırlat</b> Masadaki veya yerdeki eşyaya tıkla, al. Bir daha tıkla, baktığın yere fırlat.</div><div><b>Düğmeler</b> 1, 2, 3 ve 4 tuşlarıyla da çalışır.</div><div><b>Davet et</b> ile bağlantıyı paylaş. İsim değiştirmek için sol üstteki patiye dokun. Herkes oturunca oda sahibi başlatır.</div><div><b>Alnındaki kartı bul.</b> Desteyi lobide oda sahibi seçer: Hayvanlar, Süper Kahraman ya da kendi kartların. Başkalarının kartlarını görürsün. Masayı sürükleyerek yanlara bakabilirsin.</div><div>Bir soru sor. Sıradaki oyuncu sana cevap verir ve sıra ona geçer. Kartları dokunarak kapat veya tekrar aç.</div><div><b>Pas</b> ile sıranı ver. Tahmin etmek için Tahmin et düğmesine ve bir karta dokun. Yanlış tahmin sıranı bitirir. İki tur kazanan maçı alır.</div><div>T ile sohbet et, F ile el salla. Geçmiş için kitap simgesini kullan.</div></div>')
+  panel('help','Ben Kimim?','<div class="list"><div><b>Bak</b> Ekrana bir kez tıkla, sonra fareyi oynatman yeter. Esc fareyi geri verir. Telefonda sürükle.</div><div><b>Yürü</b> WASD veya sol çubuk. R ile otur, kalk.</div><div><b>E ile tokat</b> at, uyuyanı dürt. Üst üste yedikçe yüzü yavaşça morarır, sonra kendiliğinden geçer.</div><div><b>Fırlat</b> Masadaki veya yerdeki eşyaya tıkla, al. Bir daha tıkla, baktığın yere fırlat.</div><div><b>Düğmeler</b> 1, 2, 3 ve 4 tuşlarıyla da çalışır.</div><div><b>Davet et</b> ile bağlantıyı paylaş. İsim değiştirmek için sol üstteki patiye dokun. Herkes oturunca oda sahibi başlatır.</div><div><b>Alnındaki kartı bul.</b> Desteyi lobide oda sahibi seçer: Hayvanlar ya da kendi yüklediğin Süper Kahraman kartları. Başkalarının kartlarını görürsün. Masayı sürükleyerek yanlara bakabilirsin.</div><div>Bir soru sor. Sıradaki oyuncu sana cevap verir ve sıra ona geçer. Kartları dokunarak kapat veya tekrar aç.</div><div><b>Pas</b> ile sıranı ver. Tahmin etmek için Tahmin et düğmesine ve bir karta dokun. Yanlış tahmin sıranı bitirir. İki tur kazanan maçı alır.</div><div>T ile sohbet et, F ile el salla. Geçmiş için kitap simgesini kullan.</div></div>')
   action('content','Anladım',close,'teal')
  }
  window.addEventListener('keydown',e=>{
