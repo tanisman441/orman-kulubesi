@@ -18,7 +18,13 @@ export function world({state,send,pick,seat,act,sound}){
  renderer.outputColorSpace=T.SRGBColorSpace
  const updateRoom=room(scene),board_=annex(scene),knocks=knockables(scene),wait=new Map(),spinner=table(scene),deck=makeDeck(),seats=[],buddies=[]
  for(let i=0;i<4;i++)seats.push(board(scene,deck,i))
- const buddy=i=>buddies[i]||=friend(scene,i,deck) // kişi geldikçe
+ const worn=[]
+ const buddy=(i,look=null)=>{ // kişi geldikçe; kıyafet değişince yeniden giydirilir
+  const k=JSON.stringify(look||null),old=buddies[i];if(old&&worn[i]===k)return old
+  const b=buddies[i]=friend(scene,i,deck,look);worn[i]=k
+  if(old){b.root.position.copy(old.root.position);b.root.rotation.copy(old.root.rotation);scene.remove(old.root);old.root.traverse(m=>{if(m.isInstancedMesh){m.dispose();m.material.dispose()}if(m.isSprite){m.material.map?.dispose();m.material.dispose()}})}
+  return b
+ }
  for(let i=0;i<4;i++)buddy(i)
  const hitboxes=[],ray=new T.Raycaster(),pointer=new T.Vector2(),keys=new Set()
  const plate=new T.BoxGeometry(.176,.217,.027),dummy=new T.MeshBasicMaterial()
@@ -30,7 +36,7 @@ export function world({state,send,pick,seat,act,sound}){
  let w,h,portrait,aspect,x=1.62,z=4.76,yaw=.3,pitch=-.135,walk=false,hover=-1,focus=0,just=true,aimX=0,aimY=0,camYaw=.30,camPitch=-.135,turn=0
  const things=props(scene),gloves=[],star=stars(scene),hearts=stars(scene,true),flying=new Map(),slaps=[],later=[],v1=new T.Vector3(),v2=new T.Vector3(),ghost={hurt:0}
  let seatPitch=-.226,aimItem=-1,shake=0,flash=0,now=0,shown=-1,free=false,px=null,edge=0
- let y=0,vy=0,low=false,run=false,pose=0,poseAt=0,third=false,dist=0,tp=false,pink=0,held=false
+ let y=0,vy=0,low=false,run=false,pose=0,poseAt=0,third=false,dist=0,tp=false,mirror=false,pink=0,held=false
  const menu=wheel($('wheel'),k=>{pose=k;poseAt=now})
  const locked=()=>document.pointerLockElement===canvas
  const mine=()=>(state()?.items||[]).findIndex(o=>o.by===state().you)
@@ -102,7 +108,8 @@ export function world({state,send,pick,seat,act,sound}){
   if(a.win)later.push({t:now+(a.path.length/3-1)/20*(a.win.game==='darts'?1:.45),go:()=>{sound('win');v1.set(...a.path.slice(-3));if(a.win.game==='hoops')v1.set(16.1,2.9,10.5);star.burst(v1.clone(),14)}})
   if(a.kind==='throw'){flying.set(a.id,{path:a.path,t:now});sound('miss');if(a.hits.length)later.push({t:now+a.hits[1],go:()=>hit(a.hits[0],a.from,.7)})}
  }
- let drag,joy,joyX=0,joyY=0,lx,ly,last=0,stamp=0,prev='',viewID=-1,oldSit=false,oldSeat=-1,oldRest=-1,bump=0
+ let drag,joy,joyX=0,joyY=0,lx,ly,last=0,stamp=0,prev='',viewID=-1,oldSit=false,oldSeat=-1,oldRest=-1,bump=0,tipText='',api=null
+ const touchy=matchMedia('(pointer:coarse)').matches
  const camTarget=new T.Vector3(),camPos=new T.Vector3(x,1.74,z)
  camera.rotation.order='YXZ'
  function resize(){
@@ -208,7 +215,7 @@ export function world({state,send,pick,seat,act,sound}){
    x=p.x;z=p.z;yaw=Math.atan2(x,z);pitch=-.135;camYaw=yaw;camPos.set(x,1.74,z)
    viewID=i;just=true
   }
-  g.people.forEach((q,k)=>{if(q)buddy(k)})
+  g.people.forEach((q,k)=>{if(q)buddy(k,q.look)})
   if(p.sit&&p.seat!==oldSeat){
    const i=oldSeat=p.seat
    for(const m of hitboxes){
@@ -254,6 +261,10 @@ export function world({state,send,pick,seat,act,sound}){
    const on=hover>=0&&g.phase==='play'&&!modal?hover:-1
    if(on!==shown){shown=on;$('lens').hidden=on<0;if(on>=0){$('lens').innerHTML='<img alt="" src="'+deck.images[on].image.toDataURL()+'">';$('lens').className=on%8<4?'right':''}}
   }
+  { // yakındaki koltuk ve market için tuş ipucu
+   const el=$('hover'),k=touchy||sit||rest>=0||modal?'':z>15.2?'M · Kıyafet seç':api.near()>=0?'R · Otur':''
+   if(!el.textContent||el.textContent===tipText){if(k!==tipText||el.textContent!==k)el.textContent=k;tipText=k}
+  }
   ghost.hurt=Math.max(0,ghost.hurt-dt)
   if(!sit&&rest<0&&!modal){
    const f=(+keys.has('KeyW')||+keys.has('ArrowUp'))-(+keys.has('KeyS')||+keys.has('ArrowDown'))-joyY
@@ -274,7 +285,7 @@ export function world({state,send,pick,seat,act,sound}){
   run&&=walk
   if(y>0||vy){y+=vy*dt;vy-=10.5*dt;if(y<=0){y=0;vy=0}}
   if(pose&&(walk||y>0||low||(sit||rest>=0)&&pose>8||emotes[pose-1][2]&&t-poseAt>emotes[pose-1][2]))pose=0
-  tp=(third||!!pose)&&!sit
+  tp=(third||!!pose||mirror)&&!sit
   focus+=((sit?1:0)-focus)*e
   const height=(rest>=0?1.5:low?1.12:1.74)+y+(walk?.031*sin((run?15:11)*t):0)
   camTarget.set(sit?sin(a)*2.62:x,sit?1.62:height,sit?cos(a)*2.62:z)
@@ -285,11 +296,15 @@ export function world({state,send,pick,seat,act,sound}){
   camPitch+=((sit?seatPitch:pitch)-camPitch)*(!locked()&&sit||focus>.04&&focus<.96?e:1)
   camera.rotation.set(camPitch-.13*sin(focus*PI),camYaw,walk?.0022*sin(t*6):0,'YXZ')
   dist+=((tp?2.7:0)-dist)*(1-Math.exp(-dt*9))
-  if(dist>.02){ // 3. şahıs: arkadan, duvara girmeden
+  if(mirror&&!sit){dist=2.7;tp=true}else if(dist>.02){ // 3. şahıs: arkadan, duvara girmeden
    const bx=sin(camYaw)*cos(camPitch),by=-sin(camPitch),bz=cos(camYaw)*cos(camPitch),cx=camera.position.x,cy=camera.position.y,cz=camera.position.z
    let d=dist;while(d>.35&&(!inside(cx+bx*d,cz+bz*d,.2,cy+by*d)||cy+by*d>4.3||cy+by*d<.25))d-=.08
    camera.position.set(cx+bx*d,cy+by*d+.12*d/2.7,cz+bz*d);tp&&=d>.8
   }else tp=false
+  if(mirror&&tp){ // market: karakterin karşısından
+   const f=rest>=0?rests[rest][2]+PI:yaw;let d=2.6;while(d>.9&&!inside(x-sin(f)*d,z-cos(f)*d,.15))d-=.1
+   const s=aspect>1.1?-.8:0;v1.set(x+cos(f)*s,1.05,z-sin(f)*s);camera.position.set(x-sin(f)*d+cos(f)*s,1.35,z-cos(f)*d-sin(f)*s);camera.lookAt(v1)
+  }
   shake=Math.max(0,shake-dt*2.6);flash=Math.max(0,flash-dt*2.2)
   if(shake>0){camera.rotation.z+=shake*.16*sin(t*31);camera.rotation.y+=shake*.09*sin(t*27)}
   $('sore').style.opacity=Math.min(.95,(me.hurt||0)/125+flash*.45)
@@ -351,7 +366,7 @@ export function world({state,send,pick,seat,act,sound}){
   $('load').hidden=true
  }
  requestAnimationFrame(frame)
- return {near(){ // yakındaki boş koltuk
+ return api={mirror(v){mirror=v},get table(){return atTable(state().people[state().you])},near(){ // yakındaki boş koltuk
   const g=state(),me=g.people[g.you];let k=-1,far=1.75;if(atTable(me)||me.rest>=0)return -1
   rests.forEach((q,j)=>{const l=Math.hypot(q[0]-x,q[1]-z);if(l<far&&!g.people.some(p=>p&&p.rest===j)&&!(q[4]!=null&&g.tips?.[q[4]])){far=l;k=j}});return k},
   sync,deck,fx,slap,lock,unlock,menu,jump(){keys.add('Space')},crouch(){held=!held;return held},view(){third=!third},dbg:{get v(){return {x,y,z,yaw,pose,tp,low,run,dist}},buddies,camera,go(a,b,c=yaw,d=0){x=a;z=b;yaw=c;pitch=d}}}

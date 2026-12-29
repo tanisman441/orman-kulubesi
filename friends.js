@@ -1,14 +1,15 @@
 import {T,PI,TAU,cos,sin,tex,group,box,egg,cyl,ring,line,plane,ao,mat,label,batch} from './art.js'
 import {colors} from './rules.js'
 import {angles,atTable,rests,spot} from './harita.js'
+import {palette,dressBody,dressHead,dressFace} from './kiyafet.js'
 const bright=['#ffbb45','#c9ea64','#8ee9e0','#ffc4b3'],shades=['#267368','#bc4539','#d07930','#635490']
 const ink='#392018'
-export function friend(scene,i,deck){
- const root=group(scene),rig=group(root),body=group(rig),head=group(body,0,1.21,0),skin=colors[i%colors.length],hat=group(head),coat=shades[(i+(i>>2))%4],face=group(head)
+export function friend(scene,i,deck,look=null){
+ const root=group(scene),rig=group(root),body=group(rig),head=group(body,0,1.21,0),skin=look?palette[look.skin]:colors[i%colors.length],hat=group(head),coat=look?palette[look.color]:shades[(i+(i>>2))%4],face=group(head)
  const shade=ao(root,0,.017,0,1.2,.83),legs=[],arms=[],eyes=[]
  egg(body,coat,0,.611,0,.324,.375,.27,36)
- egg(body,bright[(i+(i>>2))%4],0,.575,.12,.2,.225,.185,36)
- for(let j=0;j<2;j++)egg(body,ink,0,.52+j*.11,.303,.024,.024,.013)
+ if(look)dressBody(body,look);else egg(body,bright[(i+(i>>2))%4],0,.575,.12,.2,.225,.185,36)
+ if(!look)for(let j=0;j<2;j++)egg(body,ink,0,.52+j*.11,.303,.024,.024,.013)
  ring(body,'#ffcc6d',0,.814,0,.275,.059)
  const fabric=new T.MeshStandardMaterial({color:skin,roughness:.97,bumpMap:tex(256,256,(g,w,h)=>{
   for(let j=0;j<h;j+=4)for(let k=0;k<w;k+=4){g.fillStyle=(j+k)%8?'#999':'#fff';g.fillRect(k,j,3,3)}
@@ -37,12 +38,13 @@ export function friend(scene,i,deck){
  egg(face,bright[(i+(i>>2))%4],0,-.09,.421,.051,.041,.043)
  line(face,ink,[[-.06,-.158,.382],[0,-.189,.378],[.06,-.158,.382]],.009)
  const crown=group(hat,0,.4,0)
- barStem()
+ if(look){dressHead(hat,look);dressFace(face,look)}
+ if(!look?.hat)barStem()
  function barStem(){
   cyl(crown,'#5c6523',0,.046,0,.022,.12,.032)
   for(let d of [-1,1])egg(crown,d===1?'#629e35':'#91bd43',d*.105,.115,-.03,.142,.047,.076,16).rotation.z=d*.43
  }
- if(i%4>1)for(let j=0;j<6;j++)egg(crown,i===2?'#fff6d9':'#ffc54a',.054*cos(j*1.047),.135+.054*sin(j*1.047),.052,.047)
+ if(i%4>1&&!look?.hat)for(let j=0;j<6;j++)egg(crown,i===2?'#fff6d9':'#ffc54a',.054*cos(j*1.047),.135+.054*sin(j*1.047),.052,.047)
  const badge=group(head,0,.372,.283)
  box(badge,'#925527',0,0,0,.265,.322,.024,.011)
  let pic=plane(badge,deck.fronts[0],0,0,.013,.251,.306)

@@ -1,3 +1,4 @@
+import {cleanLook} from './kiyafet.js'
 import {dealStars,shuffle,starQuestions} from './unluler.js'
 export const animals='Kaplan Fil Tavşan Kurbağa Aslan Panda Civciv Tilki Domuz Koala Zürafa Penguen Ayı Timsah Kedi Maymun İnek Fare Köpek Baykuş Arı Koyun Geyik Balık'.split(' ')
 
@@ -116,6 +117,7 @@ export function apply(g,i,a){
   return
  }
  if(type==='name'){p.name=clean(a.name)||p.name;return}
+ if(type==='look'){p.look=cleanLook(a.look);return}
  if(type==='lobby'){if(i!==g.host)fail('Lobiye yalnızca oda sahibi dönebilir.');reset(g);return}
  if(type==='boot'){
   if(i!==g.host||!g.people[id]||g.people[id].online)fail('Bu oyuncu çıkarılamaz.')

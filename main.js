@@ -1,4 +1,5 @@
 import {world} from './world.js'
+import {shop,cleanLook,randomLook,defaultLook} from './kiyafet.js'
 import {roomState,enter,apply,moving,active,view,players as seated,namesFor,questionsFor,colors,answer,ids,clean} from './rules.js'
 import {icon} from './icons.js'
 import {link,closeRoom,setDeck} from './baglanti.js'
@@ -45,8 +46,9 @@ function noise(type){ // tokat şaklaması, savurma, eşya alma
  }catch{}
 }
 let relock=false
-function close(){modal='';$('panel').hidden=true;if(relock){relock=false;stage?.lock()}}
+function close(){if(modal==='market'){$('panel').classList.remove('side');stage.mirror(false)}modal='';$('panel').hidden=true;if(relock){relock=false;stage?.lock()}}
 function panel(id,heading,html,lock=false){
+ if(modal==='market'&&id!=='market'){$('panel').classList.remove('side');stage.mirror(false)}
  if(stage?.unlock())relock=true
  modal=id;$('panel').hidden=false;$('topic').textContent=heading;$('content').innerHTML=html;$('sheet').scrollTop=0;$('exit').hidden=lock
 }
@@ -85,7 +87,7 @@ function draw(){
  if(lobby){
   $('title').textContent='Orman Kulübesi'
   $('status').textContent=alone?(file?'Tek kişilik oyun':live?'Lobin açık':'Bağlanıyor…'):'Masada '+sitting.length+' / 4'+(list.length>sitting.length?'  ·  Ayakta '+(list.length-sitting.length):'')
-  if(!me.sit)$('hint').textContent=touch?'Sol çubukla yürü • Sürükleyerek etrafa bak':'R otur  ·  Shift koş  ·  Boşluk zıpla  ·  C eğil  ·  E tokat  ·  Q öp  ·  G hareket  ·  V kamera'
+  if(!me.sit)$('hint').textContent=touch?'Sol çubukla yürü • Sürükleyerek etrafa bak':'R otur  ·  Shift koş  ·  Boşluk zıpla  ·  C eğil  ·  E tokat  ·  Q öp  ·  G hareket  ·  V kamera  ·  M market'
   if(!me.sit||!alone)action('actions',me.sit?'Kalk':full?'Masa dolu':'Masaya otur',seat,me.sit?'':'gold','home',!me.sit&&full)
   if(alone)action('actions','Botla oyna',solo,'teal','play')
   else if(host&&sitting.length>1)action('actions','Oyunu başlat',()=>send('start'),'gold','play')
@@ -183,10 +185,10 @@ function motion(a){
 function home(){
  clearTimeout(botTimer);clearTimeout(foldTimer);close();guessing=false
  if(online){local=null;receive(online,true)}
- else{local=roomState(preferred==='custom'?'animals':preferred);enter(local,name);receive(view(local,0),true)}
+ else{local=roomState(preferred==='custom'?'animals':preferred);enter(local,name);local.people[0].look=myLook;receive(view(local,0),true)}
 }
 function solo(){
- clearTimeout(botTimer);clearTimeout(foldTimer);local=Object.assign(roomState(preferred),s.mode!=='animals'?{names:s.names,qs:s.qs}:{});enter(local,name);enter(local,'Fındık',true)
+ clearTimeout(botTimer);clearTimeout(foldTimer);local=Object.assign(roomState(preferred),s.mode!=='animals'?{names:s.names,qs:s.qs}:{});enter(local,name);local.people[0].look=myLook;enter(local,'Fındık',true)
  apply(local,0,{type:'sit'});apply(local,0,{type:'start'})
  local.people[0].score=0;close();sound();receive(view(local,0))
 }
@@ -261,6 +263,18 @@ function ownCards(){
   try{await ozel.read(e.target.files);useOwn()}catch(x){if($('fileState'))$('fileState').textContent=x.message}
  }
 }
+let myLook=null;try{myLook=cleanLook(JSON.parse(localStorage.getItem('orman-kiyafet')))}catch{}
+function wear(l){myLook=cleanLook(l);try{localStorage.setItem('orman-kiyafet',JSON.stringify(myLook))}catch{}send('look',{look:myLook});if(local&&online)transmit({type:'look',look:myLook})}
+function market(){
+ if(stage.table){notify('Kıyafet değiştirmek için önce masadan kalk (R).');return}
+ const l=myLook||defaultLook(s.you)
+ panel('market','Kıyafet Marketi',shop.map(([k,t,list])=>'<div class="shelf"><b>'+t+'</b><div>'+list.map((v,i)=>'<button data-k="'+k+'" data-i="'+i+'" class="'+(v[0]==='#'?'swatch':'')+(l[k]===i?' on':'')+'"'+(v[0]==='#'?' style="background:'+v+'" aria-label="Renk '+(i+1)+'"':'')+'>'+(v[0]==='#'?'':v)+'</button>').join('')+'</div></div>').join(''))
+ $('panel').classList.add('side');stage.mirror(true)
+ const mark=()=>document.querySelectorAll('.shelf button').forEach(b=>b.classList.toggle('on',(myLook||l)[b.dataset.k]===+b.dataset.i))
+ document.querySelectorAll('.shelf button').forEach(b=>b.onclick=()=>{sound(520);wear({...(myLook||l),[b.dataset.k]:+b.dataset.i});mark()})
+ action('content','Rastgele giydir',()=>{sound(660);wear(randomLook());mark()},'gold')
+ action('content','Tamam',close,'teal')
+}
 function players(){
  const animals=namesFor(s)
  panel('players','Kulübedekiler',active(s).map(i=>{
@@ -268,6 +282,7 @@ function players(){
   return '<div class="row"><span><i style="background:'+colors[i%colors.length]+'"></i>'+esc(p.name)+(s.you===i?' (sen)':'')+'</span><small>'+(!p.online?'Bağlantı yok':s.phase==='lobby'?(p.sit?'Masada':'Geziyor'):!p.sit?'Ayakta izliyor':animals[p.secret]?animals[p.secret]+' · '+p.score+' puan':p.score+' puan')+'</small></div>'
  }).join('')+'<form class="flex" id="rename"><input id="nick" maxlength="16" aria-label="Adın" value="'+esc(name)+'"><button>Kaydet</button></form>')
  $('rename').onsubmit=e=>{e.preventDefault();saveName($('nick').value);close();send('name',{name});if(local&&online)transmit({type:'name',name})}
+ action('content','Kıyafet marketi',market,'gold')
  if(s.host===s.you){
   for(const i of active(s))if(!s.people[i].online)action('content',s.people[i].name+' oyuncusunu çıkar',()=>send('boot',{id:i}))
   if(s.phase!=='lobby')action('content','Oyunu bitir ve lobiye dön',()=>{close();send('lobby')})
@@ -323,6 +338,7 @@ function connect(){
    live=true;code=a.code;token=a.token;url=a.invite
    try{sessionStorage.setItem('orman-'+code,token);history.replaceState(null,'','?oda='+code)}catch{}
    if(joinPending){close();joinPending=false}
+   if(myLook)transmit({type:'look',look:myLook})
   }
   if(a.type==='state'){
    const first=!online,changed=url!==a.invite
@@ -358,7 +374,7 @@ function bind(){
  $('screen').onclick=async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen()}catch{notify('Tam ekran için F11 tuşunu kullan.')}}
  $('book').onclick=()=>panel('book','Tur geçmişi','<div class="list">'+(s.history.slice().reverse().map(h=>'<div><small>'+esc(s.people[h.i]?.name)+'</small><br>'+esc(h.text)+' <b>'+esc(h.reply||'')+'</b></div>').join('')||'<p>Henüz hamle yok.</p>')+'</div>')
  $('help').onclick=()=>{
-  panel('help','Ben Kimim?','<div class="list"><div><b>Bak</b> Ekrana bir kez tıkla, sonra fareyi oynatman yeter. Esc fareyi geri verir. Telefonda sürükle.</div><div><b>Yürü</b> WASD veya sol çubuk. Shift koş, Boşluk zıpla, C eğil. R ile masaya ya da yanındaki koltuğa otur, kalk. Oyun sürerken de kalkıp gezebilirsin, elin masada durur.</div><div><b>Odalar</b> Büyük kapıdan salona çık: mutfak, oyun odası ve market orada. Oyun odasında dart ve basket at.</div><div><b>Devir</b> Saksıya, lambaya, sandalyeye koşarak çarp ya da E tuşuna bas. Bir daha E ile kaldır.</div><div><b>V</b> birinci ve üçüncü şahıs arasında geçer.</div><div><b>G basılı tut</b>, hareket çarkından seç: dans, amuda kalkma, yoga ve dahası.</div><div><b>Q ile öp.</b> Morluğu geçirir, mutlu eder.</div><div><b>E ile tokat</b> at, uyuyanı dürt. Üst üste yedikçe yüzü yavaşça morarır, sonra kendiliğinden geçer.</div><div><b>Fırlat</b> Masadaki veya yerdeki eşyaya tıkla, al. Bir daha tıkla, baktığın yere fırlat.</div><div><b>Düğmeler</b> 1, 2, 3 ve 4 tuşlarıyla da çalışır.</div><div><b>Davet et</b> ile bağlantıyı paylaş. İsim değiştirmek için sol üstteki patiye dokun. Herkes oturunca oda sahibi başlatır.</div><div><b>Alnındaki kartı bul.</b> Oda sahibi lobide Hayvanlar, Türk Ünlüler veya kendi yüklediği Süper Kahraman kartlarını seçer. Büyüteçle desteyi inceleyebilirsin. Türk Ünlüler modunda soruları kartta yazan isim ve kategoriye göre yanıtla. Başkalarının kartlarını görürsün. Masayı sürükleyerek yanlara bakabilirsin.</div><div>Bir soru sor. Sıradaki oyuncu sana cevap verir ve sıra ona geçer. Kartları dokunarak kapat veya tekrar aç.</div><div><b>Pas</b> ile sıranı ver. Tahmin etmek için Tahmin et düğmesine ve bir karta dokun. Yanlış tahmin sıranı bitirir. İki tur kazanan maçı alır.</div><div>T ile sohbet et, F ile el salla. Geçmiş için kitap simgesini kullan.</div></div>')
+  panel('help','Ben Kimim?','<div class="list"><div><b>Bak</b> Ekrana bir kez tıkla, sonra fareyi oynatman yeter. Esc fareyi geri verir. Telefonda sürükle.</div><div><b>Yürü</b> WASD veya sol çubuk. Shift koş, Boşluk zıpla, C eğil. R ile masaya ya da yanındaki koltuğa otur, kalk. Oyun sürerken de kalkıp gezebilirsin, elin masada durur.</div><div><b>Odalar</b> Büyük kapıdan salona çık: mutfak, oyun odası ve market orada. Oyun odasında dart ve basket at.</div><div><b>Devir</b> Saksıya, lambaya, sandalyeye koşarak çarp ya da E tuşuna bas. Bir daha E ile kaldır.</div><div><b>V</b> birinci ve üçüncü şahıs arasında geçer.</div><div><b>G basılı tut</b>, hareket çarkından seç: dans, amuda kalkma, yoga ve dahası.</div><div><b>M ile market.</b> Ten, kıyafet, şapka, gözlük seç; hepsi ücretsiz.</div><div><b>Q ile öp.</b> Morluğu geçirir, mutlu eder.</div><div><b>E ile tokat</b> at, uyuyanı dürt. Üst üste yedikçe yüzü yavaşça morarır, sonra kendiliğinden geçer.</div><div><b>Fırlat</b> Masadaki veya yerdeki eşyaya tıkla, al. Bir daha tıkla, baktığın yere fırlat.</div><div><b>Düğmeler</b> 1, 2, 3 ve 4 tuşlarıyla da çalışır.</div><div><b>Davet et</b> ile bağlantıyı paylaş. İsim değiştirmek için sol üstteki patiye dokun. Herkes oturunca oda sahibi başlatır.</div><div><b>Alnındaki kartı bul.</b> Oda sahibi lobide Hayvanlar, Türk Ünlüler veya kendi yüklediği Süper Kahraman kartlarını seçer. Büyüteçle desteyi inceleyebilirsin. Türk Ünlüler modunda soruları kartta yazan isim ve kategoriye göre yanıtla. Başkalarının kartlarını görürsün. Masayı sürükleyerek yanlara bakabilirsin.</div><div>Bir soru sor. Sıradaki oyuncu sana cevap verir ve sıra ona geçer. Kartları dokunarak kapat veya tekrar aç.</div><div><b>Pas</b> ile sıranı ver. Tahmin etmek için Tahmin et düğmesine ve bir karta dokun. Yanlış tahmin sıranı bitirir. İki tur kazanan maçı alır.</div><div>T ile sohbet et, F ile el salla. Geçmiş için kitap simgesini kullan.</div></div>')
   action('content','Anladım',close,'teal')
  }
  window.addEventListener('keydown',e=>{
@@ -369,6 +385,7 @@ function bind(){
   if(e.code==='KeyE')stage.slap()
   if(e.code==='KeyQ')stage.slap('kiss')
   if(e.code==='KeyR')rest()
+  if(e.code==='KeyM')market()
   if(e.code==='KeyF')send('wave')
   if(e.code==='KeyT'){e.preventDefault();chat()}
   if(e.code==='Escape'&&guessing){guessing=false;draw()}
