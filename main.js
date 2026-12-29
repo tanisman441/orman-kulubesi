@@ -10,7 +10,7 @@ const file=location.protocol==='file:'||document.documentElement.dataset.offline
 const stored=(k,d='')=>{try{return localStorage.getItem(k)||d}catch{return d}}
 let name=stored('orman-name','Fındıkçı'),s,local,online,ws,code=file?'':new URLSearchParams(location.search).get('oda')||'',url='',token='',live=false,manual=false
 let guessing=false,modal='',toastTimer,botTimer,foldTimer,audio=true,ac,joinPending=!!code,stage
-let preferred='animals'
+let preferred='animals',fresh=!code // yeni açılan oda: kayıtlı kartlar varsa onlarla başlar
 function sound(f=350,down=false){
  if(!audio)return
  try{
@@ -208,7 +208,7 @@ function saveName(v){
 function useOwn(){close();if(!setDeck(ozel.deal()))notify('Oda hazırlanıyor, birazdan tekrar dene.')}
 function ownCards(){
  panel('own','Kendi kartlarım','<p>Bilgisayarından en az 24 resim seç. Dosyanın adı kartın adı olur. Klasörü açıp Ctrl+A ile hepsini seçebilirsin.</p><input type="file" id="files" multiple accept="image/*,.txt"><p id="fileState">'+(ozel.pool?ozel.pool.cards.length+' kartın hazır.':'')+'</p><p>Resimler siteye yüklenmez, yalnızca bu odadaki arkadaşlarına gider.</p>')
- if(ozel.pool)action('content','Bu kartlarla oyna',useOwn,'gold')
+ if(ozel.pool){action('content','Bu kartlarla oyna',useOwn,'gold');action('content','Çizim kahramanlarla oyna',()=>{close();send('mode',{mode:'heroes'})})}
  $('files').onchange=async e=>{
   $('fileState').textContent='Kartlar hazırlanıyor…'
   try{await ozel.read(e.target.files);useOwn()}catch(x){if($('fileState'))$('fileState').textContent=x.message}
@@ -284,6 +284,7 @@ function connect(){
    if(local?.people[1]?.bot){close();notify('Arkadaşın geldi! Lobiye dönüldü.')}
    clearTimeout(botTimer);clearTimeout(foldTimer);local=null
    receive(online,first)
+   if(fresh){fresh=false;if(ozel.pool&&online.phase==='lobby')setTimeout(()=>setDeck(ozel.deal()))}
   }
   if(a.type==='move'&&!local&&online?.people[a.index])Object.assign(online.people[a.index],a)
  }
@@ -297,7 +298,8 @@ function connect(){
 }
 function bind(){
  $('club').onclick=players;$('invite').onclick=invitation;$('chat').onclick=chat
- for(const k of ['animals','heroes'])$(k).onclick=()=>send('mode',{mode:k})
+ $('animals').onclick=()=>send('mode',{mode:'animals'})
+ $('heroes').onclick=()=>ozel.pool&&!local?useOwn():send('mode',{mode:'heroes'})
  $('custom').onclick=ownCards
  $('slap').onclick=()=>stage.slap()
  $('wave').onclick=()=>send('wave');$('sound').onclick=()=>{audio=!audio;sound();draw()}
