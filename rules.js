@@ -35,16 +35,11 @@ export const namesFor=g=>g?.mode==='custom'?g.names:animals
 export const questionsFor=g=>g?.mode==='custom'?g.qs:qs
 export const answer=(q,id,g)=>questionsFor(g)[q].includes(id)?'Evet':'Hayır'
 export const clean=(a,l=16)=>String(a||'').replace(/[<>\x00-\x1f\u202a-\u202e]/g,'').trim().slice(0,l)
-export const angles=[0,Math.PI,Math.PI/2,-Math.PI/2]
+export {angles,clear,inside,atTable} from './harita.js'
+import {angles,clear,atTable} from './harita.js'
 export const spawns=[[1.62,4.76],[-3.58,2.44],[3.32,-1.83],[-3.25,-1.1]]
 export const colors=['#ef8c39','#92c74c','#69cbd8','#fc9d9b','#c79be8','#f4d35e','#8fd6a5','#e5738a','#8ea9f0','#d9a679','#b8c2cc','#e8e07a']
 export const MAX=30 // odadaki kişi; masada 4 koltuk var, gerisi ayakta izler
-const solid=[[0,0,1.75],...[0,1,2,3].map(i=>[Math.sin(angles[i])*2,Math.cos(angles[i])*2,.54]),[-4.65,-.89,.61],[4.23,3.55,.62],[4.91,-2.03,.34],[2.29,4.9,.32],[-5.81,1.86,.32]]
-export const inside=(x,z,r=0)=>Math.abs(x)<6.85-r&&Math.abs(z)<5.85-r // duvarların içi
-export function clear(x,z){
- return Math.abs(x)<6.06&&Math.abs(z)<5.24&&!solid.some(([a,b,r])=>Math.hypot(x-a,z-b)<r+.245)&&
- !(x<-1.51&&z< -2.24)&&!(x>-.34&&z<-4.57)&&!(x>4.28&&z< -2.22)&&!(x>2.26&&z>3.92)&&!(x< -5&&z>-.46)&&!(Math.abs(x)>5.44&&(Math.abs(z)>1.15||x>0))
-}
 export function roomState(mode='animals'){return {mode,people:[null,null,null,null],host:0,phase:'lobby',turn:0,history:[],log:[],pending:null,step:0,round:1,winner:null,seq:0,items:null}}
 export function enter(g,name,bot=false){
  let i=g.people.indexOf(null)
@@ -60,11 +55,11 @@ export const players=g=>active(g).filter(i=>g.people[i].sit)
 function sitDown(g,p){ // en yakın boş koltuk
  const free=[0,1,2,3].filter(k=>!g.people.some(q=>q?.sit&&q.seat===k)).sort((a,b)=>Math.hypot(p.x-Math.sin(angles[a])*2,p.z-Math.cos(angles[a])*2)-Math.hypot(p.x-Math.sin(angles[b])*2,p.z-Math.cos(angles[b])*2))
  if(!free.length)fail('Masa dolu. Biri kalkınca oturabilirsin.')
- p.sit=true;p.seat=free[0];p.walk=false;p.closed=[];p.ready=false
+ p.sit=true;p.up=false;p.rest=-1;p.seat=free[0];p.walk=false;p.closed=[];p.ready=false
 }
 export function reset(g){
  g.phase='lobby';g.pending=null;g.step++;g.round=1;g.winner=null;g.history=[]
- for(let p of g.people)if(p){p.sit=p.bot;if(!p.bot)p.seat=null;p.closed=[];p.ready=false;p.score=0;delete p.secret}
+ for(let p of g.people)if(p){p.sit=p.bot;p.up=false;if(!p.bot)p.seat=null;p.closed=[];p.ready=false;p.score=0;delete p.secret}
 }
 export function leave(g,i){
  const played=g.people[i]?.sit
@@ -84,7 +79,7 @@ function start(g){
  for(let i of list){
   let p=g.people[i]
   p.secret=deck.splice(Math.floor(Math.random()*deck.length),1)[0]
-  p.closed=[];p.ready=p.bot
+  p.closed=[];p.ready=p.bot;p.up=false;p.rest=-1
  }
  g.step++
 }
@@ -123,8 +118,13 @@ export function apply(g,i,a){
   }
   fail('Henüz oyun başlamadı.')
  }
- if(g.phase==='done'&&type==='sit'&&!p.sit){sitDown(g,p);p.score=0;return}
- if(!p.sit)fail('Ayakta izliyorsun. Tur bitince boş koltuğa oturabilirsin.')
+ if(type==='sit'){ // oyun sürerken: masadaki kalkıp dolaşır (eli durur), boş koltuğa oturan oyuna katılır
+  if(p.sit){p.up=!p.up;p.rest=-1;return}
+  sitDown(g,p);p.score=0
+  if(g.phase==='play'){const left=ids.filter(k=>!g.people.some(q=>q&&q.secret===k));p.secret=left[Math.floor(Math.random()*left.length)]}
+  return
+ }
+ if(!p.sit)fail('Ayakta izliyorsun. Boş koltuk varsa oturup katılabilirsin.')
  if(g.phase==='done'){
   if(type!=='ready')return
   p.ready=true
@@ -160,8 +160,9 @@ export function apply(g,i,a){
 export function moving(g,i,a){
  const p=g.people[i]
  if(!p)return
- if(!p.sit&&Number.isFinite(a.x)&&Number.isFinite(a.z)&&clear(a.x,a.z)){p.x=a.x;p.z=a.z}
- p.walk=!!a.walk&&!p.sit;p.run=p.walk&&!!a.run;p.low=!!a.low&&!p.sit;p.y=p.sit?0:Math.max(0,Math.min(1.2,+a.y||0));p.pose=Number.isInteger(a.pose)&&a.pose>0&&a.pose<13?a.pose:0
+ const still=atTable(p)||p.rest>=0
+ if(!still&&Number.isFinite(a.x)&&Number.isFinite(a.z)&&clear(a.x,a.z)){p.x=a.x;p.z=a.z}
+ p.walk=!!a.walk&&!still;p.run=p.walk&&!!a.run;p.low=!!a.low&&!still;p.y=still?0:Math.max(0,Math.min(1.2,+a.y||0));p.pose=Number.isInteger(a.pose)&&a.pose>0&&a.pose<13?a.pose:0
  p.yaw=Math.max(-50,Math.min(50,+a.yaw||0))
  p.pitch=Math.max(-1,Math.min(1,+a.pitch||0));p.hover=ids.includes(a.hover)?a.hover:-1
 }

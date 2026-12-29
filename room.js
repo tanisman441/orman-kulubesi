@@ -1,3 +1,5 @@
+import {doorway} from './odalar.js'
+import {sofas,rooms} from './harita.js'
 import {T,PI,TAU,cos,sin,rnd,pick,tex,mat,group,box,egg,cyl,ring,line,bar,plane,ao,glow,light,batch} from './art.js'
 const oak='@#aa5a33',nut='@#70331e',dark='@#482319',pine='@#d79053',gold='#efac46',walls='#92a451',cream='#fff0c3'
 const spines=['#d05937','#587c7c','#dbab4c','#f3d291','#983c33','#64a493','#55404a']
@@ -12,8 +14,8 @@ const wool=tex(1024,768,(g,w,h)=>{
  }
  for(let i=0;i<60000;i++){g.fillStyle=rnd()<.5?'#22000017':'#ffffff0f';g.fillRect(rnd()*w,rnd()*h,3,1)}
 })
-function rug(p,x,z,w,d){plane(p,new T.MeshStandardMaterial({map:wool}),x,.012,z,w,d,true)}
-function pot(p,x,y,z,s=1,flower=false){
+export function rug(p,x,z,w,d){plane(p,new T.MeshStandardMaterial({map:wool}),x,.012,z,w,d,true)}
+export function pot(p,x,y,z,s=1,flower=false){
  let a=group(p,x,y,z);a.scale.setScalar(s)
  ao(a,0,0,0,.8,.74);cyl(a,'#a9472a',0,.16,0,.205,.32,.135);cyl(a,'#db6c3d',0,.295,0,.23,.073);cyl(a,dark,0,.329,0,.19,.025)
  for(let i=0;i<10;i++){
@@ -39,7 +41,7 @@ function hanging(p,x,y,z){
   }
  }
 }
-function shelf(p,x,z,a=0){
+export function shelf(p,x,z,a=0){
  let o=group(p,x,0,z,a);ao(o,0,0,0,2.8,1.6)
  box(o,dark,0,1.44,-.27,1.82,2.84,.07)
  for(let k of [-1,1]){
@@ -64,7 +66,7 @@ function shelf(p,x,z,a=0){
  pot(o,.53,1.82,.15,.49);pot(o,-.56,2.94,0,1.13,true)
  box(o,nut,0,3,0,1.95,.11,.69,.026)
 }
-function painting(p,x,y,z,w,h,ang=0){
+export function painting(p,x,y,z,w,h,ang=0){
  const a=group(p,x,y,z,ang)
  box(a,nut,0,0,0,w+.17,h+.17,.09,.026);box(a,gold,0,0,.055,w+.058,h+.058,.034)
  const map=tex(384,272,(g,W,H)=>{
@@ -78,7 +80,7 @@ function painting(p,x,y,z,w,h,ang=0){
  })
  plane(a,new T.MeshStandardMaterial({map}),0,0,.074,w,h)
 }
-function upholstered(p,x,z,a,sofa=false){
+export function upholstered(p,x,z,a,sofa=false){
  const o=group(p,x,0,z,a),w=sofa?2.68:1.4,c=sofa?'#21746b':'#b43e25',d=sofa?'#48917c':'#d15132'
  ao(o,0,0,0,w*1.58,2.2)
  for(let k of [-1,1])for(let m of [-1,1])cyl(o,nut,k*(w/2-.15),.155,m*.45,.088,.29,.071)
@@ -96,7 +98,7 @@ function upholstered(p,x,z,a,sofa=false){
  }
  let b=box(o,'#ecac41',sofa?.68:.18,.952,-.08,.57,.57,.25,.117);b.rotation.z=-.32;b.rotation.x=-.26
 }
-function windowWall(root,width,cx,w){
+export function windowWall(root,width,cx,w,walls='#92a451'){
  let l=cx-w/2,r=cx+w/2
  box(root,walls,(-width/2+l)/2,2.3,0,l+width/2,4.6,.21)
  box(root,walls,(width/2+r)/2,2.3,0,width/2-r,4.6,.21)
@@ -141,7 +143,7 @@ function hearth(p){
  pot(a,-1.087,1.93,.39,.76)
  for(let i=0;i<3;i++){let h=.2+i*.088;cyl(a,cream,.75+i*.183,1.93+h/2,.57,.065,h);egg(a,'!#fff496',.75+i*.183,1.96+h,.57,.031,.085,.03)}
 }
-function fairy(p,a,b,n){
+export function fairy(p,a,b,n){
  const colors=['!#ffcb5f','!#ff9568','!#ffeeba','!#8af2ca','!#fff7b8']
  const pts=[]
  for(let j=0;j<=n;j++){
@@ -158,9 +160,9 @@ export function room(scene){
  scene.background=new T.Color('#ffedc3')
  scene.fog=new T.FogExp2('#ffddaf',.028)
  const h=new T.HemisphereLight(0xfff2dc,0xf6a488,1.45);scene.add(h)
- const sun=new T.DirectionalLight(0xffdfaa,2.52);sun.position.set(-5.3,4.18,-8.5)
- sun.castShadow=true;sun.shadow.mapSize.set(2048,2048)
- Object.assign(sun.shadow.camera,{left:-9,right:9,bottom:-8,top:8,near:.2,far:25})
+ const sun=new T.DirectionalLight(0xffdfaa,2.52);sun.position.set(-12.8,10.9,-15.1);sun.target.position.set(1,0,7);scene.add(sun.target)
+ sun.castShadow=true;sun.shadow.mapSize.set(4096,4096)
+ Object.assign(sun.shadow.camera,{left:-19,right:19,bottom:-16,top:16,near:.2,far:60})
  sun.shadow.bias=-.00023;sun.shadow.normalBias=.016;sun.shadow.radius=3;scene.add(sun)
  light(scene,0,3.27,1.16,0xffcc92,11,8)
  light(scene,-3.5,2.62,-4.14,0xfff0ca,8.4,7.3)
@@ -168,6 +170,7 @@ export function room(scene){
  glow(scene,3.43,.9,-4.48,2.9,0xff7b16,.49)
  for(let j=0;j<50;j++){
   let a=j*2.4,r=14+rnd()*12,x=r*cos(a),z=r*sin(a),ht=2.6+rnd()*6.2
+  if(rooms.some(([a,b,c,d])=>x>a-1.6&&x<b+1.6&&z>c-1.6&&z<d+1.6))continue
   cyl(out,'#83552c',x,.54,z,.13,3)
   for(let i=0;i<3;i++)cyl(out,pick(['#528765','#709653','#45896e','#85b448']),x,ht*(.26+.21*i),z,.04,ht*.53,(1.3-i*.25)*ht/5,8)
  }
@@ -184,14 +187,10 @@ export function room(scene){
  windowWall(group(s,-7,0,0,PI/2),12,.37,4.6)
  windowWall(group(s,7,0,0,-PI/2),12,2.6,3.6)
  const rear=group(s,0,0,6,PI)
- box(rear,walls,0,2.31,0,14,4.62,.22)
- box(rear,nut,0,1.51,.16,2.22,3.02,.22,.028)
- for(let j=-3;j<4;j++)box(rear,oak,j*.273,1.403,.29,.264,2.79,.089,.014)
- egg(rear,gold,.7,1.2,.42,.083)
- for(let y of [.29,2.53])box(rear,nut,0,y,.35,1.98,.14,.085)
- for(let k of [-1,1]){painting(rear,k*2.77,2.32,.12,1.8,1.14);pot(rear,k*1.86,0,.67,1.64)}
+ doorway(s,walls)
+ for(let k of [-1,1]){painting(rear,k*2.77,2.32,.12,1.8,1.14)}
  for(let k of [-1,1]){
-  box(s,nut,0,.14,k*5.83,14,.28,.18)
+  if(k<0)box(s,nut,0,.14,k*5.83,14,.28,.18);else for(const x of [-4,4])box(s,nut,x,.14,5.83,6,.28,.18)
   box(s,nut,k*6.84,.14,0,.17,.28,12)
   box(s,nut,k*6.74,3.91,0,.38,.31,12)
   for(let z of [-5.75,-2.44,2.44,5.75])box(s,nut,k*6.74,2.15,z,.38,4.3,.35)
@@ -205,25 +204,18 @@ export function room(scene){
  for(let x of [-4.88,4.88])fairy(s,[x,3.76,-5.8],[x,3.76,5.82],39)
  shelf(s,-5.8,-5.43);shelf(s,1.09,-5.49);shelf(s,6.43,-3.93,-PI/2)
  shelf(s,-6.44,4.38,PI/2);shelf(rear,5.39,.52)
- upholstered(s,5.42,-3.26,-.76);upholstered(s,4.01,4.88,PI,true)
- upholstered(s,-5.83,.72,PI/2)
+ sofas.slice(0,3).forEach(q=>upholstered(s,...q))
  painting(s,5.68,2.53,-5.84,1.43,1.1)
  painting(s,6.86,2.47,-1.38,1.83,1.34,-PI/2)
- for(let [x,z] of [[-6.11,2.72],[6.02,3.72],[6.26,-1.37],[-6,-3.6],[5.92,1.3]])pot(s,x,0,z,1.75+rnd()*.64)
  hearth(s)
  const side=group(s,-3.6,0,-3.85,-.28)
  ao(side,0,0,0,3.66,2.76)
  box(side,oak,0,.895,0,2.43,.148,1.49,.069)
  for(let i of [-1,1])for(let j of [-1,1])box(side,nut,i*.96,.44,j*.54,.13,.88,.13)
- for(let i of [-1,1])chair(group(side,.38*i,0,.97,PI),i===1?'#3b7978':'#db9829')
- chair(group(side,1.45,0,-.09,-PI/2),'#ac5330');pot(side,-.36,.97,0,.85,true)
+ pot(side,-.36,.97,0,.85,true)
  for(let j=0;j<3;j++)box(side,pick(spines),.55,1.02+j*.102,0,.52,.1,.68,.019).rotation.y=j*.21
  for(let [x,z] of [[-4.65,-.89],[4.23,3.55]]){
-  cyl(s,oak,x,.62,z,.632,.12);cyl(s,nut,x,.32,z,.112,.65,.176);cyl(s,nut,x,.051,z,.4,.09,.5);pot(s,x,.68,z,.68,true)
- }
- for(let [x,z] of [[4.91,-2.03],[2.29,4.9],[-5.81,1.86]]){
-  cyl(s,nut,x,.93,z,.043,1.86);cyl(s,nut,x,.07,z,.29,.13);cyl(s,'!#ffbb58',x,1.87,z,.26,.52,.482)
-  ring(s,gold,x,1.61,z,.48,.023);glow(s,x,1.625,z+.26,1.87,0xffad39,.33)
+  cyl(s,oak,x,.62,z,.632,.12);cyl(s,nut,x,.32,z,.112,.65,.176);cyl(s,nut,x,.051,z,.4,.09,.5)
  }
  for(let x of [-3.6,0,3.6]){
   let z=x===0?0:-3.85

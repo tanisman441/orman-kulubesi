@@ -1,5 +1,6 @@
 import {T,PI,TAU,cos,sin,tex,group,box,egg,cyl,ring,line,plane,ao,mat,label,batch} from './art.js'
-import {colors,angles} from './rules.js'
+import {colors} from './rules.js'
+import {angles,atTable,rests,spot} from './harita.js'
 const bright=['#ffbb45','#c9ea64','#8ee9e0','#ffc4b3'],shades=['#267368','#bc4539','#d07930','#635490']
 const ink='#392018'
 export function friend(scene,i,deck){
@@ -64,19 +65,19 @@ export function friend(scene,i,deck){
    oldName=p.name;tag=label(p.name);tag.scale.set(1.58,.312,1);root.add(tag)
   }
   if(p.emote&&lastWave!==p.emote){handTime=t;lastWave=p.emote}
-  const sit=p.sit,rate=instant?1:1-Math.exp(-12*dt),x=sit?sin(angles[p.seat])*1.965:p.x,z=sit?cos(angles[p.seat])*1.965:p.z
+  const couch=!atTable(p)&&p.rest>=0?rests[p.rest]:null,sit=atTable(p)||!!couch,rate=instant?1:1-Math.exp(-12*dt),[x,z]=spot(p),face=couch?couch[2]+PI:sit?angles[p.seat]:p.yaw
   sore+=((p.hurt||0)/100-sore)*(instant?1:1-Math.exp(-2.2*dt))
   fabric.color.copy(base).lerp(purple,sore*.9);bruise.opacity=Math.min(.8,sore*1.15);marks.forEach(m=>m.visible=sore>.04)
   marks[1].scale.setScalar(.12+.06*sore);marks[1].scale.z=.07+.05*sore
   lump.visible=sore>.3;lump.scale.setScalar(.03+.1*Math.min(1,sore));band.visible=sore>.6
   vx+=(-jx*130-vx*9)*dt;vz+=(-jz*130-vz*9)*dt;jx+=vx*dt;jz+=vz*dt
   root.position.x+=(x-root.position.x)*rate;root.position.z+=(z-root.position.z)*rate
-  let a=(sit?angles[p.seat]:p.yaw)+PI-root.rotation.y;root.rotation.y+=Math.atan2(sin(a),cos(a))*rate
+  let a=face+PI-root.rotation.y;root.rotation.y+=Math.atan2(sin(a),cos(a))*rate
   ry+=((sit?0:p.y||0)-ry)*(instant?1:1-Math.exp(-26*dt));low+=((p.low&&!sit?.66:1)-low)*rate
-  tag.position.y=sit?2.24:2*low+ry;tag.visible=!p.self&&(!sit||p.secret==null)
+  tag.position.y=sit?2.24:2*low+ry;tag.visible=!p.self&&(!atTable(p)||p.secret==null)
   body.position.z=0;body.position.y=sit?.261:.009+(p.walk?Math.abs(sin(t*(p.run?12:8)))*(p.run?.1:.067):.007*sin(t*3))
   head.position.y=1.2+sin(t*2.62+i)*.013
-  const gaze=Math.max(-1,Math.min(1,p.yaw))
+  const gaze=Math.max(-1.3,Math.min(1.3,couch?-Math.atan2(sin(p.yaw-face),cos(p.yaw-face)):p.yaw))
   hy+=((sit?gaze*.52:sin(t*1.4+i)*.042)-hy)*rate;head.rotation.y=hy
   hx+=((sit?.126+(p.pitch||0)*.27:-(p.pitch||0)*.49)-hx)*rate;head.rotation.x=hx
   { // darbe yönünü karakterin kendi eksenine çevir
@@ -103,7 +104,7 @@ export function friend(scene,i,deck){
   }
   if(p.run&&p.walk)body.rotation.x+=.16
   if((p.pose||0)!==pose){pose=p.pose||0;poseAt=t;mix=0}
-  mix=Math.min(1,mix+dt*4.5);rig.position.set(0,ry,0);rig.rotation.set(0,0,0);rig.scale.set(1,low,1)
+  mix=Math.min(1,mix+dt*4.5);rig.position.set(0,ry+(couch?couch[3]-.68:0),0);rig.rotation.set(0,0,0);rig.scale.set(1,low,1)
   if(pose)act(pose,t-poseAt,mix*mix*(3-2*mix),sit)
  }}
  function act(k,q,m,sit){ // hareket çarkı

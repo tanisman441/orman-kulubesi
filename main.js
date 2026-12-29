@@ -28,6 +28,8 @@ function noise(type){ // tokat şaklaması, savurma, eşya alma
  try{
   ac??=new AudioContext();if(ac.state==='suspended')ac.resume()
   if(type==='pop'){sound(520);return}
+  if(type==='knock'){sound(150,true);setTimeout(()=>sound(95,true),90);return}
+  if(type==='win'){[660,880,1180].forEach((f,i)=>setTimeout(()=>sound(f),i*90));return}
   if(type==='jump'){sound(260);return}
   if(type==='kiss'){sound(880);setTimeout(()=>sound(1320),70);return}
   let loud=.75,tone=1500
@@ -67,7 +69,7 @@ function draw(){
  if(lobby){
   $('title').textContent='Orman Kulübesi'
   $('status').textContent=alone?(file?'Tek kişilik oyun':live?'Lobin açık':'Bağlanıyor…'):'Masada '+sitting.length+' / 4'+(list.length>sitting.length?'  ·  Ayakta '+(list.length-sitting.length):'')
-  if(!me.sit)$('hint').textContent=touch?'Sol çubukla yürü • Sürükleyerek etrafa bak':'WASD yürü  ·  Shift koş  ·  Boşluk zıpla  ·  C eğil  ·  E tokat  ·  Q öp  ·  G hareketler  ·  V kamera'
+  if(!me.sit)$('hint').textContent=touch?'Sol çubukla yürü • Sürükleyerek etrafa bak':'WASD yürü  ·  R otur  ·  Shift koş  ·  Boşluk zıpla  ·  C eğil  ·  E tokat  ·  Q öp  ·  G hareketler  ·  V kamera'
   if(!me.sit||!alone)action('actions',me.sit?'Kalk':full?'Masa dolu':'Masaya otur',seat,me.sit?'':'gold','home',!me.sit&&full)
   if(alone)action('actions','Botla oyna',solo,'teal','play')
   else if(host&&sitting.length>1)action('actions','Oyunu başlat',()=>send('start'),'gold','play')
@@ -81,14 +83,17 @@ function draw(){
   let status=guessing?'Tahmin etmek için bir karta dokun':s.pending?s.pending.text:recent?recent.text+' '+(recent.reply||''):turn?'Soru sor veya tahmin et':me.sit?'Kartlarına dokunarak ele':'Soru bekleniyor'
   $('status').textContent=status.length>56?status.slice(0,55)+'…':status
   if(!me.sit){
-   $('hint').textContent='Ayakta izliyorsun  ·  Tur bitince boş koltuğa oturabilirsin'
+   $('hint').textContent='Ayakta izliyorsun  ·  '+(full?'Masa dolu, R ile koltuklara oturabilirsin':'Boş koltuk var, oturup katılabilirsin')
+   if(!full)action('actions','Masaya otur',seat,'gold','home')
    action('extras','Oyuncular',players)
    if(['reply','guess','ask','result'].includes(modal))close()
    return
   }
+  if(me.up)$('hint').textContent='Elin masada duruyor  ·  Dönmek için Masaya dön'
   action('actions','Pas',()=>send('pass'),'','skip',!turn)
   action('actions','Soru sor',ask,'teal','chat',!turn)
   action('actions',guessing?'Vazgeç':'Tahmin et',()=>{guessing=!guessing;draw()},'gold','search',!turn)
+  if(me.up)action('extras','Masaya dön',seat,'gold','home');else{if(touch)action('extras','Kalk',seat)}
   action('extras','Geri al',()=>send('flip',{id:me.closed.at(-1),down:false}),'','undo',!me.closed.length)
   if(!s.pending&&modal==='reply')close()
   if(answering&&modal!=='reply')reply()
@@ -139,12 +144,18 @@ function send(type,data={}){
  }else if(live)transmit(a)
  else notify('Bağlantı yeniden kuruluyor…')
 }
-function seat(){if(s.phase==='lobby'||s.phase==='done'&&!s.people[s.you].sit){sound();send('sit')}}
+function seat(){sound();send('sit')}
+function rest(){ // R: koltuktan kalk, yakındaki koltuğa ya da masaya otur
+ const me=s.people[s.you];if(me.rest>=0&&!(me.sit&&!me.up)){sound();act('rest',{id:-1});return}
+ const k=stage.near();if(k>=0){sound();act('rest',{id:k})}else seat()
+}
 function act(type,data){ // tokat, eşya alma ve fırlatma
  if(local){upgrade(local);play(local,0,{type,...data},effect)}else if(live)transmit({type,...data})
 }
 function effect(a){
- for(const g of [s,local,online])if(g&&(g===s||(local?g===local:g===online))){g.items=a.items;g.people.forEach((p,i)=>{if(p)p.hurt=a.hurt[i]})}
+ for(const g of [s,local,online])if(g&&(g===s||(local?g===local:g===online))){g.items=a.items;g.tips=a.tips;g.people.forEach((p,i)=>{if(p){p.hurt=a.hurt[i];p.rest=a.rest[i];p.hoops=a.hoops[i];p.darts=a.darts[i]}})}
+ if(a.kind==='rest'&&a.from===s.you)stage.sync(s)
+ if(a.win)setTimeout(()=>notify((s.people[a.from]?.name||'')+' · '+(a.win.game==='hoops'?'Basket! +':'Dart: ')+a.win.n+'  (toplam '+a.win.total+')',3000),a.win.game==='hoops'?900:350)
  stage.fx(a)
 }
 setInterval(()=>{if(local)tidy(local,effect)},1000)
@@ -325,7 +336,7 @@ function bind(){
  $('screen').onclick=async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen()}catch{notify('Tam ekran için F11 tuşunu kullan.')}}
  $('book').onclick=()=>panel('book','Tur geçmişi','<div class="list">'+(s.history.slice().reverse().map(h=>'<div><small>'+esc(s.people[h.i]?.name)+'</small><br>'+esc(h.text)+' <b>'+esc(h.reply||'')+'</b></div>').join('')||'<p>Henüz hamle yok.</p>')+'</div>')
  $('help').onclick=()=>{
-  panel('help','Ben Kimim?','<div class="list"><div><b>Bak</b> Ekrana bir kez tıkla, sonra fareyi oynatman yeter. Esc fareyi geri verir. Telefonda sürükle.</div><div><b>Yürü</b> WASD veya sol çubuk. Shift koş, Boşluk zıpla, C eğil. R ile otur, kalk.</div><div><b>V</b> birinci ve üçüncü şahıs arasında geçer.</div><div><b>G basılı tut</b>, hareket çarkından seç: dans, amuda kalkma, yoga ve dahası.</div><div><b>Q ile öp.</b> Morluğu geçirir, mutlu eder.</div><div><b>E ile tokat</b> at, uyuyanı dürt. Üst üste yedikçe yüzü yavaşça morarır, sonra kendiliğinden geçer.</div><div><b>Fırlat</b> Masadaki veya yerdeki eşyaya tıkla, al. Bir daha tıkla, baktığın yere fırlat.</div><div><b>Düğmeler</b> 1, 2, 3 ve 4 tuşlarıyla da çalışır.</div><div><b>Davet et</b> ile bağlantıyı paylaş. İsim değiştirmek için sol üstteki patiye dokun. Herkes oturunca oda sahibi başlatır.</div><div><b>Alnındaki kartı bul.</b> Desteyi lobide oda sahibi seçer: Hayvanlar ya da kendi yüklediğin Süper Kahraman kartları. Başkalarının kartlarını görürsün. Masayı sürükleyerek yanlara bakabilirsin.</div><div>Bir soru sor. Sıradaki oyuncu sana cevap verir ve sıra ona geçer. Kartları dokunarak kapat veya tekrar aç.</div><div><b>Pas</b> ile sıranı ver. Tahmin etmek için Tahmin et düğmesine ve bir karta dokun. Yanlış tahmin sıranı bitirir. İki tur kazanan maçı alır.</div><div>T ile sohbet et, F ile el salla. Geçmiş için kitap simgesini kullan.</div></div>')
+  panel('help','Ben Kimim?','<div class="list"><div><b>Bak</b> Ekrana bir kez tıkla, sonra fareyi oynatman yeter. Esc fareyi geri verir. Telefonda sürükle.</div><div><b>Yürü</b> WASD veya sol çubuk. Shift koş, Boşluk zıpla, C eğil. R ile masaya ya da yanındaki koltuğa otur, kalk. Oyun sürerken de kalkıp gezebilirsin, elin masada durur.</div><div><b>Odalar</b> Büyük kapıdan salona çık: mutfak, oyun odası ve market orada. Oyun odasında dart ve basket at.</div><div><b>Devir</b> Saksıya, lambaya, sandalyeye koşarak çarp ya da E tuşuna bas. Bir daha E ile kaldır.</div><div><b>V</b> birinci ve üçüncü şahıs arasında geçer.</div><div><b>G basılı tut</b>, hareket çarkından seç: dans, amuda kalkma, yoga ve dahası.</div><div><b>Q ile öp.</b> Morluğu geçirir, mutlu eder.</div><div><b>E ile tokat</b> at, uyuyanı dürt. Üst üste yedikçe yüzü yavaşça morarır, sonra kendiliğinden geçer.</div><div><b>Fırlat</b> Masadaki veya yerdeki eşyaya tıkla, al. Bir daha tıkla, baktığın yere fırlat.</div><div><b>Düğmeler</b> 1, 2, 3 ve 4 tuşlarıyla da çalışır.</div><div><b>Davet et</b> ile bağlantıyı paylaş. İsim değiştirmek için sol üstteki patiye dokun. Herkes oturunca oda sahibi başlatır.</div><div><b>Alnındaki kartı bul.</b> Desteyi lobide oda sahibi seçer: Hayvanlar ya da kendi yüklediğin Süper Kahraman kartları. Başkalarının kartlarını görürsün. Masayı sürükleyerek yanlara bakabilirsin.</div><div>Bir soru sor. Sıradaki oyuncu sana cevap verir ve sıra ona geçer. Kartları dokunarak kapat veya tekrar aç.</div><div><b>Pas</b> ile sıranı ver. Tahmin etmek için Tahmin et düğmesine ve bir karta dokun. Yanlış tahmin sıranı bitirir. İki tur kazanan maçı alır.</div><div>T ile sohbet et, F ile el salla. Geçmiş için kitap simgesini kullan.</div></div>')
   action('content','Anladım',close,'teal')
  }
  window.addEventListener('keydown',e=>{
@@ -335,7 +346,7 @@ function bind(){
   if(digit)(digit==='4'?$('extras').children[0]:$('actions').children[digit-1])?.click()
   if(e.code==='KeyE')stage.slap()
   if(e.code==='KeyQ')stage.slap('kiss')
-  if(e.code==='KeyR')seat()
+  if(e.code==='KeyR')rest()
   if(e.code==='KeyF')send('wave')
   if(e.code==='KeyT'){e.preventDefault();chat()}
   if(e.code==='Escape'&&guessing){guessing=false;draw()}
