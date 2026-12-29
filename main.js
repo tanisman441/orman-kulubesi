@@ -1,0 +1,289 @@
+import {world} from './world.js'
+import {roomState,enter,apply,moving,active,view,animals,colors,qs,answer,ids,clean} from './rules.js'
+import {icon} from './icons.js'
+import {link,closeRoom} from './baglanti.js'
+const $=id=>document.getElementById(id)
+const esc=v=>String(v??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
+const file=location.protocol==='file:'||document.documentElement.dataset.offline==='yes',touch=matchMedia('(pointer:coarse)').matches
+const stored=(k,d='')=>{try{return localStorage.getItem(k)||d}catch{return d}}
+let name=stored('orman-name','Fındıkçı'),s,local,online,ws,code=file?'':new URLSearchParams(location.search).get('oda')||'',url='',token='',live=false,manual=false
+let guessing=false,modal='',toastTimer,botTimer,foldTimer,audio=true,ac,joinPending=!!code,stage
+let botMoves=[]
+function sound(f=350,down=false){
+ if(!audio)return
+ try{
+  ac??=new AudioContext();if(ac.state==='suspended')ac.resume()
+  const t=ac.currentTime,o=ac.createOscillator(),v=ac.createGain()
+  o.type='triangle';o.frequency.setValueAtTime(f,t);o.frequency.exponentialRampToValueAtTime(f*(down?.4:1.32),t+.094)
+  v.gain.setValueAtTime(.09,t);v.gain.exponentialRampToValueAtTime(.0001,t+.123)
+  o.connect(v).connect(ac.destination);o.start();o.stop(t+.15)
+ }catch{}
+}
+function notify(t,ms=2750){clearTimeout(toastTimer);$('message').textContent=t;toastTimer=setTimeout(()=>$('message').textContent='',ms)}
+function close(){modal='';$('panel').hidden=true}
+function panel(id,heading,html,lock=false){
+ modal=id;$('panel').hidden=false;$('topic').textContent=heading;$('content').innerHTML=html;$('sheet').scrollTop=0;$('exit').hidden=lock
+}
+$('exit').onclick=close
+$('panel').onclick=e=>{if(e.target===$('panel')&&!$('exit').hidden)close()}
+function action(target,label,handler,style='',symbol='',disabled=false){
+ const b=document.createElement('button');b.innerHTML=(symbol?icon(symbol):'')+esc(label);b.className=style;b.onclick=handler;b.disabled=disabled;$(target).append(b);return b
+}
+function showFace(i){return '<img alt="'+animals[i]+'" src="'+stage.deck.images[i].image.toDataURL()+'"><p>'+animals[i]+'</p>'}
+function draw(){
+ const i=s.you,me=s.people[i],list=active(s),host=s.host===i,alone=list.length===1,turn=s.turn===i&&!s.pending,other=s.people[s.turn],lobby=s.phase==='lobby'
+ if(!turn||lobby||s.phase==='done')guessing=false
+ $('club').innerHTML=icon('paw')+(lobby?list.length+' / 4':s.round+'. Tur  ·  '+me.score+' puan')
+ $('invite').innerHTML=icon('user')+'Davet et'
+ $('chat').innerHTML=icon('chat')+'<span>Sohbet</span>'
+ $('book').innerHTML=icon('book');$('wave').innerHTML=icon('wave');$('sound').innerHTML=icon(audio?'audio':'mute');$('screen').innerHTML=icon('screen')
+ $('actions').replaceChildren();$('extras').replaceChildren();$('hint').textContent=''
+ if(lobby){
+  $('title').textContent='Orman Kulübesi'
+  $('status').textContent=alone?(file?'Tek kişilik oyun':live?'Lobin açık':'Bağlanıyor…'):list.filter(k=>s.people[k].sit).length+' / '+list.length+' kişi masada'
+  if(!me.sit)$('hint').textContent=touch?'Sol çubukla yürü • Sürükleyerek etrafa bak':'W A S D ile yürü  ·  Sürükleyerek etrafa bak  ·  E ile otur'
+  if(!me.sit||!alone)action('actions',me.sit?'Kalk':'Masaya otur',seat,me.sit?'':'gold','home')
+  if(alone)action('actions','Botla oyna',solo,'teal','play')
+  else if(host&&me.sit)action('actions','Oyunu başlat',()=>send('start'),'gold','play')
+  if(alone&&me.sit)action('extras','Kalk',seat)
+  else action('extras','Oyuncular',players)
+  if(['reply','guess','ask','result'].includes(modal))close()
+ }else if(s.phase==='play'){
+  const answering=s.pending?.to===i
+  $('title').textContent=guessing?'Hangi hayvansın?':s.pending?(answering?'Sana bir soru var':s.people[s.pending.to].name+' yanıtlıyor'):turn?'Sıra sende':other.name+' düşünüyor'
+  let recent=s.history.at(-1)
+  let status=guessing?'Tahmin etmek için bir karta dokun':s.pending?s.pending.text:recent?recent.text+' '+(recent.reply||''):turn?'Soru sor veya tahmin et':'Kartlarına dokunarak ele'
+  $('status').textContent=status.length>56?status.slice(0,55)+'…':status
+  action('actions','Pas',()=>send('pass'),'','skip',!turn)
+  action('actions','Soru sor',ask,'teal','chat',!turn)
+  action('actions',guessing?'Vazgeç':'Tahmin et',()=>{guessing=!guessing;draw()},'gold','search',!turn)
+  action('extras','Geri al',()=>send('flip',{id:me.closed.at(-1),down:false}),'','undo',!me.closed.length)
+  if(!s.pending&&modal==='reply')close()
+  if(answering&&modal!=='reply')reply()
+ }else{
+  $('title').textContent='Tur bitti';$('status').textContent=''
+  result()
+ }
+}
+function receive(g,force=false){
+ const old=s;s=g
+ const i=s.you
+ if(old&&!force){
+  if(old.seq!==s.seq&&s.log.length){
+   const a=s.log.at(-1)
+   if(modal==='chat')updateChat()
+   else notify(a.name+' · '+a.text)
+  }
+  if(s.step!==old.step&&s.turn===i)sound(638)
+  if(s.history.length>old.history.length){
+   const r=s.history.at(-1)
+   notify(s.people[r.i]?.name+' · '+r.text+' '+(r.reply||''),3400)
+  }
+  if(old.phase!==s.phase&&s.phase==='play')close()
+  for(let j of active(s)){
+   if(old.people[j]&&old.people[j].closed.length!==s.people[j].closed.length)sound(j===i?318:200,s.people[j].closed.length>old.people[j].closed.length)
+   if(!old.people[j]&&j!==i)notify(s.people[j].name+' katıldı!')
+  }
+ }
+ stage.sync(g,force);draw()
+ if(modal==='players')players()
+ if(modal==='invite')invitation()
+}
+function transmit(data){if(ws?.readyState===1)ws.send(JSON.stringify(data))}
+function send(type,data={}){
+ const a={type,step:s.step,...data}
+ if(local){
+  try{
+   apply(local,0,a)
+   if(type==='lobby')return home()
+   receive(view(local,0))
+   if(['ask','reply','guess','pass','ready'].includes(type))bot()
+  }catch(e){notify(e.message)}
+ }else if(live)transmit(a)
+ else notify('Bağlantı yeniden kuruluyor…')
+}
+function seat(){if(s.phase==='lobby'){sound();send('sit')}}
+function motion(a){
+ if(local)moving(local,0,a)
+ else if(live)transmit(a)
+}
+function home(){
+ clearTimeout(botTimer);clearTimeout(foldTimer);close();guessing=false
+ if(online){local=null;receive(online,true)}
+ else{local=roomState();enter(local,name);receive(view(local,0),true)}
+}
+function solo(){
+ clearTimeout(botTimer);clearTimeout(foldTimer);local=roomState();enter(local,name);enter(local,'Fındık',true)
+ apply(local,0,{type:'sit'});apply(local,0,{type:'start'})
+ local.people[0].score=0;close();sound();receive(view(local,0))
+}
+function bot(){
+ clearTimeout(botTimer)
+ if(!local||local.phase!=='play')return
+ const current=local
+ const wait=(ms,fn)=>{botTimer=setTimeout(()=>{if(local===current&&local.phase==='play')fn()},ms)}
+ const run=(type,a={})=>{apply(local,1,{type,step:local.step,...a});receive(view(local,0))}
+ if(local.pending?.to===1){
+  wait(960,()=>{run('reply',{text:answer(local.pending.q,local.people[0].secret)});bot()})
+ }else if(local.turn===1&&!local.pending){
+  let pool=ids.slice()
+  for(const h of local.history.filter(h=>h.i===1)){
+   if(h.q!=null&&h.reply!=='Bilmiyorum')pool=pool.filter(id=>answer(h.q,id)===h.reply)
+   if(h.guess!=null)pool=pool.filter(id=>id!==h.guess)
+  }
+  if(!pool.length)pool=ids.filter(id=>!local.history.some(h=>h.i===1&&h.guess===id))
+  clearTimeout(foldTimer)
+  const remaining=ids.filter(id=>!pool.includes(id)&&!local.people[1].closed.includes(id))
+  function fold(){
+   if(current!==local||local.phase!=='play'||!remaining.length)return
+   let id=remaining.shift();local.people[1].hover=id;local.people[1].yaw=(id%8-3.5)*.18;run('flip',{id,down:true})
+   local.people[1].hover=-1
+   foldTimer=setTimeout(fold,145)
+  }
+  fold()
+  wait(3250,()=>{
+   let options=qs.map((q,id)=>({id,score:Math.abs(pool.filter(x=>q.includes(x)).length-pool.length/2)})).filter(q=>!local.history.some(h=>h.i===1&&h.q===q.id)).sort((a,b)=>a.score-b.score)
+   local.people[1].yaw=0
+   if(pool.length<=1||!options.length||options[0].score>=pool.length/2){run('guess',{id:pool[0]});return}
+   run('ask',{id:options[0].id})
+  })
+ }
+}
+function pick(id){
+ const down=s.people[s.you].closed.includes(id)
+ if(!guessing||down){send('flip',{id,down:!down});return}
+ panel('guess','Kartın bu mu?',showFace(id)+'<p>Yanlış tahminde sıra diğer oyuncuya geçer.</p>')
+ action('content','Tahmin et',()=>{close();guessing=false;send('guess',{id})},'gold')
+}
+function ask(){
+ guessing=false;draw()
+ const used=new Set(s.history.filter(h=>h.i===s.you).map(h=>h.q))
+ panel('ask','Bir soru sor',(local?'<p>Fındık için bir soru seç.</p>':'<form class="flex" id="custom"><input maxlength="115" required id="q" placeholder="Kendi sorunu yaz…" autocomplete="off"><button class="teal">Sor</button></form>')+'<div id="qs" class="list"></div>')
+ for(let [id,q] of qs.entries())action('qs',q[0]+(used.has(id)?' ✓':''),()=>{close();send('ask',{id})})
+ if($('custom'))$('custom').onsubmit=e=>{e.preventDefault();let text=clean($('q').value,115);if(text){close();send('ask',{text})}}
+}
+function reply(){
+ const b=s.pending
+ panel('reply',esc(s.people[b.i].name)+' soruyor','<p>'+esc(b.text)+'</p>'+showFace(s.people[b.i].secret)+'<div class="flex" id="answers"></div>',true)
+ for(const text of ['Evet','Hayır','Bilmiyorum'])action('answers',text,()=>{close();send('reply',{text})},text==='Evet'?'teal':'')
+}
+function result(){
+ let win=s.people[s.winner],end=win.score>=2,me=s.people[s.you]
+ panel('result',s.winner===s.you?(end?'Maçı kazandın!':'Turu kazandın!'):esc(win.name)+' kazandı!',showFace(me.secret)+'<p>'+active(s).map(i=>esc(s.people[i].name)+' '+s.people[i].score).join(' · ')+'</p>',true)
+ action('content',me.ready?'Diğerleri bekleniyor…':end?'Rövanş':'Sıradaki tur',()=>send('ready'),'teal','',me.ready)
+ if(s.you===s.host)action('content','Lobiye dön',()=>send('lobby'))
+ else action('content','Odadan ayrıl',exitRoom)
+}
+function saveName(v){
+ name=clean(v)||'Misafir';try{localStorage.setItem('orman-name',name)}catch{}
+}
+function players(){
+ panel('players','Kulübedekiler',active(s).map(i=>{
+  let p=s.people[i]
+  return '<div class="row"><span><i style="background:'+colors[i]+'"></i>'+esc(p.name)+(s.you===i?' (sen)':'')+'</span><small>'+(!p.online?'Bağlantı yok':s.phase==='lobby'?(p.sit?'Masada':'Geziyor'):animals[p.secret]?animals[p.secret]+' · '+p.score+' puan':p.score+' puan')+'</small></div>'
+ }).join('')+'<form class="flex" id="rename"><input id="nick" maxlength="16" aria-label="Adın" value="'+esc(name)+'"><button>Kaydet</button></form>')
+ $('rename').onsubmit=e=>{e.preventDefault();saveName($('nick').value);close();send('name',{name});if(local&&online)transmit({type:'name',name})}
+ if(s.host===s.you){
+  for(const i of active(s))if(!s.people[i].online)action('content',s.people[i].name+' oyuncusunu çıkar',()=>send('boot',{id:i}))
+  if(s.phase!=='lobby')action('content','Oyunu bitir ve lobiye dön',()=>{close();send('lobby')})
+ }
+ if(!file&&!local)action('content','Odadan ayrıl',exitRoom)
+}
+function exitRoom(){manual=true;if(!closeRoom())transmit({type:'leave'});setTimeout(()=>location.replace(location.pathname),350)}
+function updateChat(){
+ const el=$('logs')
+ el.innerHTML=s.log.map(l=>'<div><small>'+esc(l.name)+'</small><br>'+esc(l.text)+'</div>').join('')||'<p>Henüz mesaj yok.</p>'
+ el.scrollTop=el.scrollHeight
+}
+function chat(){
+ panel('chat','Sohbet','<div class="list" id="logs"></div><form class="flex" id="talk"><input id="messageText" maxlength="120" placeholder="Mesaj yaz…" required autocomplete="off"><button class="teal">Gönder</button></form>')
+ updateChat();$('messageText').focus()
+ $('talk').onsubmit=e=>{e.preventDefault();send('chat',{text:$('messageText').value});$('messageText').value=''}
+}
+function invitation(){
+ if(file){
+  panel('invite','Online lobi','<p>Çevrimdışı sürümdesin. Arkadaş daveti için Orman-Kulubesi.zip paketini çıkarıp Oyna.cmd dosyasını aç.</p>');return
+ }
+ const link=url&&code?url+'/?oda='+code:''
+ panel('invite','Arkadaşlarını çağır',link?'<p>Bu masada dört kişiye kadar oynayabilirsiniz.</p><input readonly id="link" value="'+esc(link)+'"><button id="copy" class="gold">Davet bağlantısını kopyala</button><p>Odayı açan kişinin sekmesi açık kaldığı sürece geçerli. Yalnızca arkadaşlarınla paylaş.</p>':'<p>Davet bağlantısı hazırlanıyor, birkaç saniye bekle. Gelmezse internetini kontrol et.</p>')
+ if(!link)return
+ $('link').onfocus=()=>$('link').select()
+ $('copy').onclick=async()=>{
+  let ok=false
+  try{await navigator.clipboard.writeText(link);ok=true}catch{$('link').select();try{ok=document.execCommand('copy')}catch{}}
+  if($('copy'))$('copy').textContent=ok?'Kopyalandı!':'Bağlantıyı elle kopyala'
+ }
+}
+
+function connect(){
+ if(manual)return
+ ws=link(code)
+ ws.onwait=()=>{const t='Kulübe şu an bulunamadı. Davet eden kişinin sekmesi açık olsun, tekrar deneniyor…';if(joinPending&&$('enter')){let q=$('wait');if(!q){q=document.createElement('p');q.id='wait';$('content').append(q)}q.textContent=t}else notify(t)}
+ ws.onopen=()=>transmit({type:'join',code,token,name})
+ ws.onmessage=e=>{
+  let a=JSON.parse(e.data)
+  if(a.type==='ping')return
+  if(a.type==='gone'){manual=true;ws.close();panel('error','Kulübe kapandı','<p>Davet eden kişi odadan ayrıldı.</p>',true);action('content','Yeni lobi aç',()=>location.replace(location.pathname));return}
+  if(a.type==='error'){
+   if(!live){
+    manual=true;ws.close()
+    panel('error','Lobiye girilemedi','<p>'+esc(a.text)+'</p>',true)
+    action('content','Yeni lobi aç',()=>location.replace(location.pathname))
+   }else notify(a.text)
+   return
+  }
+  if(a.type==='hello'){
+   live=true;code=a.code;token=a.token;url=a.invite
+   try{sessionStorage.setItem('orman-'+code,token);history.replaceState(null,'','?oda='+code)}catch{}
+   if(joinPending){close();joinPending=false}
+  }
+  if(a.type==='state'){
+   const first=!online,changed=url!==a.invite
+   url=a.invite;online=a.game
+   if(local?.people[1]?.bot&&active(online).length===1){if(changed&&modal==='invite')invitation();return}
+   if(local?.people[1]?.bot){close();notify('Arkadaşın geldi! Lobiye dönüldü.')}
+   clearTimeout(botTimer);clearTimeout(foldTimer);local=null
+   receive(online,first)
+  }
+  if(a.type==='move'&&!local&&online?.people[a.index])Object.assign(online.people[a.index],a)
+ }
+ ws.onclose=e=>{
+  live=false
+  if(manual)return
+  if(e.code===4001){manual=true;panel('other','Oturum taşındı','<p>Bu oyuncu başka bir sekmede bağlı.</p>',true);return}
+  notify('Bağlantı yeniden kuruluyor…')
+  setTimeout(connect,1800)
+ }
+}
+function bind(){
+ $('club').onclick=players;$('invite').onclick=invitation;$('chat').onclick=chat
+ $('wave').onclick=()=>send('wave');$('sound').onclick=()=>{audio=!audio;sound();draw()}
+ $('screen').onclick=async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen()}catch{notify('Tam ekran için F11 tuşunu kullan.')}}
+ $('book').onclick=()=>panel('book','Tur geçmişi','<div class="list">'+(s.history.slice().reverse().map(h=>'<div><small>'+esc(s.people[h.i]?.name)+'</small><br>'+esc(h.text)+' <b>'+esc(h.reply||'')+'</b></div>').join('')||'<p>Henüz hamle yok.</p>')+'</div>')
+ $('help').onclick=()=>{
+  panel('help','Ben Kimim?','<div class="list"><div><b>Lobide</b> WASD veya sol çubukla yürü. Etrafına bakmak için sürükle. E ile veya masaya dokunarak otur.</div><div><b>Davet et</b> ile bağlantıyı paylaş. İsim değiştirmek için sol üstteki patiye dokun. Herkes oturunca oda sahibi başlatır.</div><div><b>Alnındaki hayvanı bul.</b> Başkalarının kartlarını görürsün. Masayı sürükleyerek yanlara bakabilirsin.</div><div>Bir soru sor. Sıradaki oyuncu sana cevap verir ve sıra ona geçer. Kartları dokunarak kapat veya tekrar aç.</div><div><b>Pas</b> ile sıranı ver. Tahmin etmek için Tahmin et düğmesine ve bir karta dokun. Yanlış tahmin sıranı bitirir. İki tur kazanan maçı alır.</div><div>T ile sohbet et, F ile el salla. Geçmiş için kitap simgesini kullan.</div></div>')
+  action('content','Anladım',close,'teal')
+ }
+ window.addEventListener('keydown',e=>{
+  if(e.repeat)return
+  if(!$('panel').hidden){if(e.code==='Escape'&&!$('exit').hidden)close();return}
+  if(e.code==='KeyE')seat()
+  if(e.code==='KeyF')send('wave')
+  if(e.code==='KeyT'){e.preventDefault();chat()}
+  if(e.code==='Escape'&&guessing){guessing=false;draw()}
+ })
+}
+try{
+ stage=world({state:()=>s,send:motion,pick,seat})
+ bind();home()
+ if(!file){
+  try{token=sessionStorage.getItem('orman-'+code)||''}catch{}
+  if(code&&!token){
+   panel('join','Orman Kulübesi','<form id="enter" class="flex"><input id="nickname" placeholder="Adın" value="'+esc(stored('orman-name'))+'" maxlength="16" required><button class="teal">Katıl</button></form>',true)
+   $('enter').onsubmit=e=>{e.preventDefault();saveName($('nickname').value);$('enter').querySelector('button').disabled=true;connect()}
+  }else connect()
+ }
+}catch(e){
+ console.error(e);$('load').hidden=false;$('load').textContent='3D sahne açılamadı. WebGL 2 destekleyen Chrome veya Edge ile aç. '+e.message
+}
+
