@@ -85,7 +85,7 @@ function draw(){
  if(lobby){
   $('title').textContent='Orman Kulübesi'
   $('status').textContent=alone?(file?'Tek kişilik oyun':live?'Lobin açık':'Bağlanıyor…'):'Masada '+sitting.length+' / 4'+(list.length>sitting.length?'  ·  Ayakta '+(list.length-sitting.length):'')
-  if(!me.sit)$('hint').textContent=touch?'Sol çubukla yürü • Sürükleyerek etrafa bak':'WASD yürü  ·  R otur  ·  Shift koş  ·  Boşluk zıpla  ·  C eğil  ·  E tokat  ·  Q öp  ·  G hareketler  ·  V kamera'
+  if(!me.sit)$('hint').textContent=touch?'Sol çubukla yürü • Sürükleyerek etrafa bak':'R otur  ·  Shift koş  ·  Boşluk zıpla  ·  C eğil  ·  E tokat  ·  Q öp  ·  G hareket  ·  V kamera'
   if(!me.sit||!alone)action('actions',me.sit?'Kalk':full?'Masa dolu':'Masaya otur',seat,me.sit?'':'gold','home',!me.sit&&full)
   if(alone)action('actions','Botla oyna',solo,'teal','play')
   else if(host&&sitting.length>1)action('actions','Oyunu başlat',()=>send('start'),'gold','play')

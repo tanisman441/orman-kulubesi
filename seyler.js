@@ -16,7 +16,7 @@ export function props(scene){
   if(k===8||k===9){const c=k===8?'#3b8a80':'#e2a03c';box(b,c,0,0,0,.42,.16,.42,.075);for(let x of [-1,1])for(let z of [-1,1])egg(b,'#fff0c3',x*.2,0,z*.2,.03)}
   if(k===10){egg(b,'#4f9fb8',0,0,0,.24,.24,.24,26);ring(b,'#fff0c3',0,0,0,.234,.022);ring(b,'#f0b13f',0,0,0,.234,.022,false)}
   if(k===11||k===12){egg(b,k===11?'#e8782c':'#d5562a',0,0,0,.15,.15,.15,26);for(const [x,y] of [[0,0],[PI/2,0],[0,PI/2]]){const q=ring(b,'#3a1d12',0,0,0,.147,.007,false);q.rotation.set(x,y,0)}}
-  if(k>12){const c=['#e2503b','#3b8ac0','#f4c542'][k-13],q=cyl(b,'#4a3a33',0,0,-.02,.011,.15,.014);q.rotation.x=PI/2;const n=cyl(b,'#cfd8d8',0,0,.09,.002,.08,.008);n.rotation.x=PI/2;for(let j=0;j<3;j++){const f=group(b,0,0,-.11);f.rotation.z=j*2.094;box(f,c,0,.026,0,.005,.052,.075)}}
+  if(k>12){b.scale.setScalar(2);const c=['#e2503b','#3b8ac0','#f4c542'][k-13],q=cyl(b,'#4a3a33',0,0,-.02,.011,.15,.014);q.rotation.x=PI/2;const n=cyl(b,'#cfd8d8',0,0,.09,.002,.08,.008);n.rotation.x=PI/2;for(let j=0;j<3;j++){const f=group(b,0,0,-.11);f.rotation.z=j*2.094;box(f,c,0,.026,0,.005,.052,.075)}}
   b.traverse(m=>{m.castShadow=false});return o
  })
 }

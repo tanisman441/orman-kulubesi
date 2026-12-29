@@ -21,7 +21,7 @@ function flight(g,i,k,d){
   vy-=fall*dt;x+=vx*dt;y+=vy*dt;z+=vz*dt
   if(dart&&z<dartboard.z+.03&&pz>dartboard.z&&x>7){ // tahtaya saplanır
    const dx=x-dartboard.x,dy=y-dartboard.y,q=hypot(dx,dy)/dartboard.r
-   if(q<1){const n=[20,1,18,4,13,6,10,15,2,17,3,19,7,16,8,11,14,9,12,5][Math.round(Math.atan2(dx,dy)/(Math.PI/10)+20)%20];win={game:'darts',n:q<.075?50:q<.16?25:q>.84?0:n*(q>.76?2:q>.48&&q<.56?3:1)};stuck=true;z=dartboard.z+.12;break}
+   if(q<1){const n=[20,1,18,4,13,6,10,15,2,17,3,19,7,16,8,11,14,9,12,5][Math.round(Math.atan2(dx,dy)/(Math.PI/10)+20)%20];win={game:'darts',n:q<.075?50:q<.16?25:q>.84?0:n*(q>.76?2:q>.48&&q<.56?3:1)};stuck=true;z=dartboard.z+.25;break}
   }
   if(!inside(x,pz,r,y)){x=px;vx*=-.5}
   if(!inside(x,z,r,y)){z=pz;vz*=-.5}
@@ -36,7 +36,7 @@ function flight(g,i,k,d){
   if(!knocked&&y<2.2)movers.forEach((m,j)=>{ // çarptığı eşya devrilir
    if(!knocked&&!g.tips[j]&&hypot(x-m.x,z-m.z)<m.r*.8+r&&y>m.y&&y<m.h){knocked=[j,+(n/120).toFixed(2)];g.tips[j]={a:+Math.atan2(vx,vz).toFixed(2),at:Date.now()};vx*=.5;vz*=.5}
   })
-  if(y>4.2){y=py;vy=-Math.abs(vy)*.4}
+  if(y>4.4){y=py;vy=-Math.abs(vy)*.4}
   const c=hypot(x,z)
   if(c<1.74){
    if(y<.767+r&&py>=.72+r){y=.767+r;vy=vy<-.7?-vy*.42:0;vx*=.8;vz*=.8}
