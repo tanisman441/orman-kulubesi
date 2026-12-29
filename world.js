@@ -8,7 +8,7 @@ import {annex,knockables} from './odalar.js'
 import {props,glove,stars} from './seyler.js'
 import {kinds,size} from './saka.js'
 import {wheel,emotes} from './emotlar.js'
-import {unoTable,unoBack,layout} from './unokart.js'
+import {unoTable,unoBack,layout,turnMark} from './unokart.js'
 import {slots,playable} from './uno.js'
 const $=id=>document.getElementById(id)
 export function world({state,send,pick,seat,act,sound}){
@@ -35,7 +35,7 @@ export function world({state,send,pick,seat,act,sound}){
   m.userData.id=i;hitboxes.push(m)
  }
  const uno=unoTable(scene,unoBack()),isUno=()=>state()?.mode==='uno',myCards=()=>{const g=state();return g.uno?slots(g.uno):new Map()}
- let unoKey='',unoHits=[]
+ const mark=turnMark(scene);let unoKey='',unoHits=[]
  function aimed(){ // nişandaki kart; Uno'da yalnızca dolu yuvalar ve çekme destesi (24)
   if(!isUno())return ray.intersectObjects(hitboxes,false)[0]?.object.userData.id??-1
   const g=state(),k=g.step+'|'+g.uno?.hand;if(k!==unoKey){unoKey=k;const m=myCards();unoHits=[...hitboxes.filter(h=>m.has(h.userData.id)),uno.hit]}
@@ -323,6 +323,10 @@ export function world({state,send,pick,seat,act,sound}){
   if(Math.abs(camera.fov-fov)>.005){camera.fov+=(fov-camera.fov)*(just?1:1-Math.exp(-dt*12));camera.updateProjectionMatrix()}
   updateRoom(t);spinner.rotation.y=t*.45;spinner.visible=!(isUno()&&g.phase!=='lobby')
   uno.update(g,t,camera,hover)
+  { // sıra kimdeyse o parlar
+   const k=g.phase==='play'?g.pending?g.pending.to:g.turn:-1,q=k>=0?g.people[k]:null
+   mark(q?.seat!=null?q:null,k===g.you&&sit,t);$('turn').hidden=k!==g.you
+  }
   const mineNow=g.uno&&g.turn===g.you&&g.phase==='play'?myCards():null
   for(let i=0;i<buddies.length;i++){
    let p=g.people[i]

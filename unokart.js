@@ -1,5 +1,5 @@
 // Uno kartlarının çizimi ve masanın ortası: açık kart, çekme destesi, renk halkası, yön okları.
-import {T,PI,TAU,cos,sin,tex,group,box,plane} from './art.js'
+import {T,PI,TAU,cos,sin,tex,group,box,plane,glow} from './art.js'
 import {angles} from './harita.js'
 import {face,cardName,slots,layout,playable} from './uno.js'
 const tones=['#df3d35','#f2b21b','#3fa046','#2b78cf'],dark='#241a22',cache=new Map()
@@ -58,5 +58,17 @@ export function unoTable(scene,backMap){
   ringMat.color.set(tones[u.color]);arrows.rotation.y=-u.dir*t*.7;tips.forEach((m,k)=>{m.rotation.set(u.dir*PI/2,0,0);m.rotation.order='YXZ';m.rotation.y=-k*TAU/3})
   root.updateMatrixWorld()
  }}
+}
+// Sırası gelen: başının üstünde zıplayan ok, omuzlarında ışık, arkasında ışık sütunu
+export function turnMark(scene){
+ const o=group(scene),m=new T.MeshBasicMaterial({color:'#ffd23f',toneMapped:false}),arrow=new T.Mesh(new T.ConeGeometry(.15,.3,4),m);arrow.rotation.x=PI;o.add(arrow)
+ const beam=new T.Mesh(new T.CylinderGeometry(.62,.72,2.5,32,1,true),new T.MeshBasicMaterial({map:tex(8,128,g=>{const q=g.createLinearGradient(0,0,0,128);q.addColorStop(0,'#ffd23f00');q.addColorStop(1,'#ffd23fff');g.fillStyle=q;g.fillRect(0,0,8,128)}),transparent:true,blending:T.AdditiveBlending,depthWrite:false,side:T.DoubleSide,toneMapped:false}));beam.position.y=1.25;o.add(beam)
+ const halo=new T.Mesh(new T.TorusGeometry(.7,.035,8,48),m);halo.rotation.x=PI/2;halo.position.y=.04;o.add(halo)
+ glow(o,0,1.3,0,3,0xffcf3f,.55);o.visible=false
+ return (p,self,t)=>{
+  o.visible=!!p&&!self;if(!o.visible)return
+  o.position.set(sin(angles[p.seat])*1.965,0,cos(angles[p.seat])*1.965)
+  arrow.position.y=2.62+.09*Math.abs(sin(t*4));arrow.rotation.y=t*2.4;beam.material.opacity=.4+.2*sin(t*4);halo.scale.setScalar(1+.06*sin(t*4))
+ }
 }
 export {layout}

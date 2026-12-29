@@ -1,5 +1,5 @@
 import {world} from './world.js'
-import {colorNames,dots,cardName,face,playable,slots,botMove} from './uno.js'
+import {colorNames,dots,cardName,face,playable,slots,botMove,queue} from './uno.js'
 import {unoFace} from './unokart.js'
 import {shop,cleanLook,randomLook,defaultLook} from './kiyafet.js'
 import {roomState,enter,apply,moving,active,view,players as seated,namesFor,questionsFor,colors,answer,ids,clean} from './rules.js'
@@ -78,7 +78,7 @@ function preview(){
 function drawUno(i,me){
  const u=s.uno,turn=s.turn===i,other=s.people[s.turn],open=u.open!=null&&u.open!==i?s.people[u.open]:null
  $('title').textContent=turn&&me.sit?(u.drawn!=null?'Çektiğini oyna ya da pas geç':u.hand.some(c=>playable(u,c))?'Sıra sende':'Uyan kart yok, desteden çek'):other.name+' oynuyor'
- $('status').textContent=dots[u.color]+' '+colorNames[u.color]+seated(s).filter(k=>k!==i).map(k=>'  ·  '+s.people[k].name+' '+u.counts[k]).join('')
+ $('status').textContent=dots[u.color]+' '+colorNames[u.color]+'  ·  '+queue(s).map(k=>(k===i?'Sen':s.people[k].name)+' '+u.counts[k]).join(' → ')
  if(['reply','guess','ask','result'].includes(modal)||modal==='color'&&!turn)close()
  if(!me.sit){
   const full=seated(s).length>3;$('hint').textContent='Ayakta izliyorsun  ·  '+(full?'Masa dolu':'Boş koltuk var, oturup katılabilirsin')

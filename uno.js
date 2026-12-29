@@ -1,5 +1,6 @@
 // Uno: kurallar ve bot. Kart 0-107 arası bir sayı; eller ve deste yalnızca oda sahibinde durur, unoView herkese kendi elini verir.
 // Kurallar: +2/+4 üst üste konmaz, iki kişide yön kartı "atla" sayılır, tek karta inen UNO demezse yakalanıp 2 kart çeker.
+import {angles} from './harita.js'
 export const colorNames=['Kırmızı','Sarı','Yeşil','Mavi'],dots=['🔴','🟡','🟢','🔵']
 export const face=id=>id>=104?[4,14]:id>=100?[4,13]:[Math.floor(id/25),id%25?1+((id%25-1)>>1):0]
 export const cardName=id=>{const [c,v]=face(id);return v===14?'Renk seç +4':v===13?'Renk seç':colorNames[c]+' '+(v<10?v:['Atla','Yön değiştir','+2'][v-10])}
@@ -16,7 +17,10 @@ export function slots(u){ // yuva → kart; elde 24'ten çok kart varsa oynanabi
 }
 const fail=m=>{throw Error(m)}
 function shuffle(a){for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
-const order=g=>g.people.map((p,i)=>p?.sit?i:-1).filter(i=>i>=0).sort((a,b)=>g.people[a].seat-g.people[b].seat)
+// Sıra masanın etrafında akar: yön 1 iken herkes solundakine geçer
+const round=p=>(angles[p.seat]+Math.PI*2)%(Math.PI*2)
+export const order=g=>g.people.map((p,i)=>p?.sit?i:-1).filter(i=>i>=0).sort((a,b)=>round(g.people[b])-round(g.people[a]))
+export function queue(g){const l=order(g),k=l.indexOf(g.turn);return l.map((_,n)=>l[(k+n*g.uno.dir+l.length*2)%l.length])}
 const after=(g,i)=>{const l=order(g);return l[(l.indexOf(i)+g.uno.dir+l.length)%l.length]}
 function take(g,i,n){
  const u=g.uno,got=[]
