@@ -22,6 +22,13 @@ export async function read(files){
  const asks=text.split(/\r?\n/).map(l=>l.split('=')).filter(l=>l.length===2).slice(0,60).map(([q,l])=>[clean(q,115),l.split(',').map(n=>clean(n,18))])
  pool={cards,asks};try{localStorage.setItem(KEY,JSON.stringify(pool))}catch{}
 }
+export function take(p){ // hazır paket (oyuncunun bilgisayarındaki Kartlarla-Oyna.html)
+ if(!Array.isArray(p?.cards)||!Array.isArray(p.asks))return false
+ const cards=p.cards.slice(0,150).filter(c=>Array.isArray(c)&&goodPic(c[1])).map(c=>[clean(c[0],18),c[1]]).filter(c=>c[0])
+ if(cards.length<24)return false
+ pool={cards,asks:p.asks.slice(0,60).filter(a=>Array.isArray(a)&&Array.isArray(a[1])).map(([q,l])=>[clean(q,115),l.slice(0,150).map(n=>clean(n,18))])}
+ try{localStorage.setItem(KEY,JSON.stringify(pool))}catch{}return true
+}
 export function deal(){
  const l=pool.cards.slice();for(let i=l.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[l[i],l[j]]=[l[j],l[i]]}
  const cards=l.slice(0,24),names=cards.map(c=>c[0]),qs=pool.asks.map(([q,own])=>[q,...names.flatMap((n,i)=>own.includes(n)?[i]:[])])

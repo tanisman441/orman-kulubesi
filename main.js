@@ -320,6 +320,14 @@ function bind(){
  })
 }
 try{
+ if(window.opener&&!file){
+  let done=false
+  addEventListener('message',e=>{
+   if(done||e.source!==window.opener||e.data?.type!=='orman-kartlar'||!ozel.take(e.data))return
+   done=true;let n=0;const go=setInterval(()=>{if(live&&setDeck(ozel.deal())){clearInterval(go);notify(ozel.pool.cards.length+' kartın yüklendi! Davet et ile arkadaşlarını çağır.',6000)}else if(++n>60)clearInterval(go)},500)
+  })
+  const ask=setInterval(()=>{if(done)clearInterval(ask);else try{window.opener.postMessage('orman-hazir','*')}catch{clearInterval(ask)}},400);setTimeout(()=>clearInterval(ask),20000)
+ }
  stage=world({state:()=>s,send:motion,pick,seat,act,sound:noise})
  bind();home()
  if(!file){
