@@ -1,3 +1,4 @@
+import {dealStars,shuffle,starQuestions} from './unluler.js'
 export const animals='Kaplan Fil Tavşan Kurbağa Aslan Panda Civciv Tilki Domuz Koala Zürafa Penguen Ayı Timsah Kedi Maymun İnek Fare Köpek Baykuş Arı Koyun Geyik Balık'.split(' ')
 
 export const ids=animals.map((a,i)=>i)
@@ -10,7 +11,7 @@ export const qs=[
  ['Kedigillerden miyim?',0,4,14],
  ['Yeşil miyim?',3,13],
  ['Gagam var mı?',6,11,19],
- ['Kartımda boynuzum var mı?',10,16,21,22],
+ ['Kartımda boynuzum var mı?',10,16,22],
  ['Kürkümde siyah beyaz desen var mı?',5,16],
  ['Uzun kulaklı mıyım?',2],
  ['Evde sık beslenen bir hayvan mıyım?',14,18,23],
@@ -29,10 +30,26 @@ export const qs=[
  ['Adım A ile mi başlıyor?',4,12,20],
  ['Adım K ile mi başlıyor?',0,3,9,14,18,21],
  ['Adımın içinde i harfi var mı?',1,6,7,13,14,16,22],
- ['Adım 5 harften uzun mu?',0,2,3,6,10,11,13,15,19]
+ ['Adım 5 harften uzun mu?',0,2,3,6,10,11,13,15,19],
+ ['Böcek miyim?',20],
+ ['Havlar mıyım?',18],
+ ['Kanatlarım var mı?',6,11,19,20],
+ ['Sütüm için yetiştirilir miyim?',16,21],
+ ['Adımda “a” harfi var mı?',...ids.filter(i=>animals[i].toLocaleLowerCase('tr').includes('a'))],
+ ['Adım sesli harfle mi bitiyor?',...ids.filter(i=>/[aeıioöuü]$/.test(animals[i]))]
 ]
-export const namesFor=g=>g?.mode==='custom'?g.names:animals
-export const questionsFor=g=>g?.mode==='custom'?g.qs:qs
+export const namesFor=g=>g?.names??animals
+export const questionsFor=g=>g?.qs??qs
+function deal(g){
+ if(g.mode==='celebs'){
+  g.names=dealStars(g.names)
+  g.qs=starQuestions(g.names)
+ }else if(g.mode==='animals'){
+  const order=shuffle(ids)
+  g.names=order.map(i=>animals[i])
+  g.qs=qs.map(([text,...matches])=>[text,...ids.filter(i=>matches.includes(order[i]))])
+ }
+}
 export const answer=(q,id,g)=>questionsFor(g)[q].includes(id)?'Evet':'Hayır'
 export const clean=(a,l=16)=>String(a||'').replace(/[<>\x00-\x1f\u202a-\u202e]/g,'').trim().slice(0,l)
 export {angles,clear,inside,atTable} from './harita.js'
@@ -40,7 +57,7 @@ import {angles,clear,atTable} from './harita.js'
 export const spawns=[[1.62,4.76],[-3.58,2.44],[3.32,-1.83],[-3.25,-1.1]]
 export const colors=['#ef8c39','#92c74c','#69cbd8','#fc9d9b','#c79be8','#f4d35e','#8fd6a5','#e5738a','#8ea9f0','#d9a679','#b8c2cc','#e8e07a']
 export const MAX=30 // odadaki kişi; masada 4 koltuk var, gerisi ayakta izler
-export function roomState(mode='animals'){return {mode,people:[null,null,null,null],host:0,phase:'lobby',turn:0,history:[],log:[],pending:null,step:0,round:1,winner:null,seq:0,items:null}}
+export function roomState(mode='animals'){const g={mode,people:[null,null,null,null],host:0,phase:'lobby',turn:0,history:[],log:[],pending:null,step:0,round:1,winner:null,seq:0,items:null};if(mode==='celebs')deal(g);return g}
 export function enter(g,name,bot=false){
  let i=g.people.indexOf(null)
  if(i<0)i=g.people.length
@@ -58,6 +75,7 @@ function sitDown(g,p){ // en yakın boş koltuk
  p.sit=true;p.up=false;p.rest=-1;p.seat=free[0];p.walk=false;p.closed=[];p.ready=false
 }
 export function reset(g){
+ if(g.mode==='celebs')deal(g)
  g.phase='lobby';g.pending=null;g.step++;g.round=1;g.winner=null;g.history=[]
  for(let p of g.people)if(p){p.sit=p.bot;p.up=false;if(!p.bot)p.seat=null;p.closed=[];p.ready=false;p.score=0;delete p.secret}
 }
@@ -74,6 +92,7 @@ export function view(g,i){
  return copy})}
 }
 function start(g){
+ if(g.mode==='animals'||g.mode==='celebs'&&(g.phase==='done'||!g.names))deal(g)
  const list=players(g),deck=ids.slice()
  g.turn=list[(g.round-1)%list.length];g.phase='play';g.people.forEach(q=>{if(q&&!q.sit)delete q.secret});g.pending=null;g.history=[];g.winner=null
  for(let i of list){
@@ -106,7 +125,12 @@ export function apply(g,i,a){
   if(type==='sit'){if(p.sit){p.sit=false;p.seat=null}else sitDown(g,p);return}
   if(type==='mode'){
    if(i!==g.host)fail('Desteyi oda sahibi seçer.')
-   if(a.mode==='animals'&&g.mode!==a.mode){g.mode=a.mode;delete g.names;delete g.qs;g.step++}
+   if(!['animals','celebs'].includes(a.mode))fail('Geçersiz oyun modu.')
+   if(g.mode!==a.mode){
+    g.mode=a.mode;delete g.names;delete g.qs
+    if(g.mode==='celebs')deal(g)
+    g.step++
+   }
    return
   }
   if(type==='start'){

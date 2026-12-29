@@ -250,8 +250,8 @@ export function world({state,send,pick,seat,act,sound}){
    const a=findItem();aimItem=mine()<0?a:-1
    $('hover').textContent=mine()>=0?'Tıkla, fırlat':aimItem>=0?kinds[aimItem]+' · tıkla, al':hover>=0?deck.names[hover]:''
   }
- { // kahraman kartını yakından göster
-   const on=hover>=0&&g.mode&&g.mode!=='animals'&&g.phase==='play'&&!modal?hover:-1
+ { // kartı yakından göster
+   const on=hover>=0&&g.phase==='play'&&!modal?hover:-1
    if(on!==shown){shown=on;$('lens').hidden=on<0;if(on>=0){$('lens').innerHTML='<img alt="" src="'+deck.images[on].image.toDataURL()+'">';$('lens').className=on%8<4?'right':''}}
   }
   ghost.hurt=Math.max(0,ghost.hurt-dt)
@@ -356,3 +356,4 @@ export function world({state,send,pick,seat,act,sound}){
   rests.forEach((q,j)=>{const l=Math.hypot(q[0]-x,q[1]-z);if(l<far&&!g.people.some(p=>p&&p.rest===j)&&!(q[4]!=null&&g.tips?.[q[4]])){far=l;k=j}});return k},
   sync,deck,fx,slap,lock,unlock,menu,jump(){keys.add('Space')},crouch(){held=!held;return held},view(){third=!third},dbg:{get v(){return {x,y,z,yaw,pose,tp,low,run,dist}},buddies,camera,go(a,b,c=yaw,d=0){x=a;z=b;yaw=c;pitch=d}}}
 }
+
