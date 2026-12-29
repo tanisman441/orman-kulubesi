@@ -1,6 +1,7 @@
 // Bahçe (havuz, futbol sahası, trambolin, mangal) ve sinema odası.
+const abs=Math.abs
 import {T,PI,TAU,cos,sin,rnd,pick,tex,group,box,egg,cyl,ring,plane,bar,ao,glow,light,batch,label} from './art.js'
-import {garden,pool,WATER,field,tramp,pedestal,trees,benches,loungers,grill,parasol,ground,sofas,screen} from './harita.js'
+import {garden,pool,WATER,field,tramp,pedestal,cage,trees,benches,loungers,grill,parasol,ground,sofas,screen} from './harita.js'
 import {wall,shell,sign,pendant} from './odalar.js'
 import {upholstered,pot} from './room.js'
 const oak='@#aa5a33',nut='@#70331e',cream='#fff0c3',white='#fff8ea'
@@ -57,8 +58,16 @@ export function yard(scene){
  {const q=box(s,'#4a3560',-21.5,4.78,21.5,9.5,.14,9.5);q.castShadow=false}
  // bulutlar, tepeler
  for(let i=0;i<9;i++){const q=i*.7+.3,x=36*cos(q),z=28+34*sin(q),y=11+rnd()*5;for(let k=0;k<4;k++)egg(s,'!#ffffff',x+k*1.7-2.5,y+.5*sin(k*2),z,1.9-.25*Math.abs(k-1.5),1.05,1.3).castShadow=false}
- for(let i=0;i<14;i++){const q=i*TAU/14;egg(s,pick(['#7fb25a','#8fc46a','#6fa551']),40*cos(q),-3,28+36*sin(q),10,6,8).castShadow=false}
+ for(let i=0;i<14;i++){const q=i*TAU/14;if(sin(q)<-.1)continue;egg(s,pick(['#7fb25a','#8fc46a','#6fa551']),40*cos(q),-3,28+36*sin(q),10,6,8).castShadow=false}
  for(let i=0;i<16;i++){const x=-16+i*2.1;cyl(s,'#83552c',x,1,43+rnd()*2,.16,2.4);egg(s,pick(['#5c9c4a','#6fb055']),x,3.1,43.5+rnd(),1.5,1.7,1.3)}
+ // kafes
+ const K=group(scene,cage.x,0,cage.z),R=cage.r,metal='#59636e',C=group(K);box(C,'#7a6a58',0,.03,0,R*2+.2,.08,R*2+.2,.02)
+ for(const k of [-1,1])for(const m of [-1,1]){cyl(C,metal,k*R,1.2,m*R,.06,2.4);egg(C,'#efac46',k*R,2.45,m*R,.1)}
+ for(const y of [.12,2.35]){for(const k of [-1,1])box(C,metal,k*R,y,0,.09,.09,R*2);box(C,metal,0,y,R,R*2,.09,.09)}box(C,metal,0,2.35,-R,R*2,.09,.09)
+ for(let i=1;i<8;i++){const u=-R+i*R/4;for(const k of [-1,1])cyl(C,metal,k*R,1.2,u,.026,2.3);cyl(C,metal,u,1.2,R,.026,2.3);bar(C,metal,[u,2.35,-R],[u,2.35,R],.022);if(abs(u)>.72)cyl(C,metal,u,1.2,-R,.026,2.3)}
+ for(const k of [-1,1])cyl(C,metal,k*.68,1.2,-R,.04,2.35);batch(C)
+ const G=group(K,-.66,0,-R),D=group(G);for(let i=0;i<6;i++)cyl(D,'#8a96a3',.06+i*.24,1.15,0,.026,2.05);for(const y of [.14,1.15,2.16])box(D,'#8a96a3',.66,y,0,1.28,.08,.07);batch(D)
+ const lock=group(G,1.2,1.1,-.08);box(lock,'#efac46',0,0,0,.2,.2,.09,.03);ring(lock,'#cfd8d8',0,.12,0,.065,.018,false);const plate=sign(K,'Kafes',0,2.75,-R,PI,1.2);let swing=1
  batch(s)
  { // sinema
   const o=group(scene),col='#4a3560',{x,y,z,w}=screen,h=w*9/16
@@ -71,5 +80,5 @@ export function yard(scene){
   sign(o,'Bahçe',-17.2,3.25,21.5,-PI/2,1.4);sign(o,'Sinema',-16.8,3.25,21.5,PI/2,1.6)
   light(scene,-19.5,3.4,21.5,0xffc9a0,6,8);batch(o)
  }
- return t=>{rip.offset.set(.02*sin(t*.35),t*.012);float.position.y=WATER+.04+.03*sin(t*1.6);float.rotation.z=.05*sin(t*1.3);float.position.x=10.8+.4*sin(t*.13)}
+ return (t,dt=0)=>{const w=cage.shut?0:1;swing+=(w-swing)*(1-Math.exp(-dt*9));G.rotation.y=1.9*swing;lock.visible=swing<.1;rip.offset.set(.02*sin(t*.35),t*.012);float.position.y=WATER+.04+.03*sin(t*1.6);float.rotation.z=.05*sin(t*1.3);float.position.x=10.8+.4*sin(t*.13)}
 }

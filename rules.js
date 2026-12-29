@@ -57,7 +57,7 @@ function deal(g){
 export const answer=(q,id,g)=>questionsFor(g)[q].includes(id)?'Evet':'Hayır'
 export const clean=(a,l=16)=>String(a||'').replace(/[<>\x00-\x1f\u202a-\u202e]/g,'').trim().slice(0,l)
 export {angles,clear,inside,atTable} from './harita.js'
-import {angles,clear,atTable} from './harita.js'
+import {angles,clear,atTable,jailed,cage} from './harita.js'
 import {follow,fresh,free} from './saka.js'
 export const spawns=[[1.62,4.76],[-3.58,2.44],[3.32,-1.83],[-3.25,-1.1]]
 export const colors=['#ef8c39','#92c74c','#69cbd8','#fc9d9b','#c79be8','#f4d35e','#8fd6a5','#e5738a','#8ea9f0','#d9a679','#b8c2cc','#e8e07a']
@@ -126,7 +126,9 @@ export function apply(g,i,a){
  if(type==='look'){p.look=cleanLook(a.look);return}
  if(type==='lobby'){if(i!==g.host)fail('Lobiye yalnızca oda sahibi dönebilir.');reset(g);return}
  if(type==='film'){playFilm(g,i,a);return}
- if(type==='unstick'){free(g,i);if(p.sit){if(g.phase==='lobby'){p.sit=false;p.seat=null}else p.up=true}[p.x,p.z]=spawns[i%4];p.epoch=(p.epoch||0)+1;return}
+ if(type==='unstick'){
+  if(jailed(p)&&Date.now()-(p.jailAt||0)<60000)fail('Kafestesin! Arkadaşın açmazsa bir dakika sonra buradan çıkabilirsin.')
+  p.jail=false;free(g,i);if(p.sit){if(g.phase==='lobby'){p.sit=false;p.seat=null}else p.up=true}[p.x,p.z]=spawns[i%4];p.epoch=(p.epoch||0)+1;return}
  if(type==='restart'){
   if(i!==g.host)fail('Her şeyi yalnızca oda sahibi sıfırlar.')
   reset(g);fresh(g);delete g.film;g.epoch=(g.epoch||0)+1
@@ -137,7 +139,7 @@ export function apply(g,i,a){
   leave(g,id);return
  }
  if(g.phase==='lobby'){
-  if(type==='sit'){if(p.sit){p.sit=false;p.seat=null}else sitDown(g,p);return}
+  if(type==='sit'){if(jailed(p))fail('Kafestesin! Kapı yalnızca dışarıdan açılır.');if(p.sit){p.sit=false;p.seat=null}else sitDown(g,p);return}
   if(type==='mode'){
    if(i!==g.host)fail('Desteyi oda sahibi seçer.')
    if(!['animals','celebs','uno','party'].includes(a.mode))fail('Geçersiz oyun modu.')
@@ -158,7 +160,13 @@ export function apply(g,i,a){
   fail('Henüz oyun başlamadı.')
  }
  if(type==='sit'){ // oyun sürerken: masadaki kalkıp dolaşır (eli durur), boş koltuğa oturan oyuna katılır
-  if(p.sit){p.up=!p.up;p.rest=-1;return}
+  if(p.sit){ // kafesten masaya dönülür (oyun kilitlenmesin), kalkınca yine kafese
+   if(p.up&&jailed(p))p.jail=true
+   p.up=!p.up;p.rest=-1
+   if(p.up&&p.jail){p.jail=false;if(cage.shut){p.x=cage.x;p.z=cage.z;p.epoch=(p.epoch||0)+1}}
+   return
+  }
+  if(jailed(p))fail('Kafestesin! Kapı yalnızca dışarıdan açılır.')
   sitDown(g,p);p.score=0
   if(g.mode==='uno'){if(g.phase==='play')joinUno(g,i)}
   else if(g.mode==='party'){if(g.phase==='play')p.secret=newWord(g)}

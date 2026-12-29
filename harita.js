@@ -45,9 +45,16 @@ export function applyMoved(o){
 // dikdörtgen engeller: x0, x1, z0, z1
 const blocks=[...sofas.slice(3).map(([x,z,a,two])=>{const s=abs(cos(a))>.5,w=two?1.36:.72;return s?[x-w,x+w,z-.7,z+.7]:[x-.7,x+.7,z-w,z+w]}),
  [-6.3,-2.2,6,6.95],[3.1,5.3,6,7],[3.8,4.6,7.3,7.9],[-14,-12.75,6.4,12.3],[-14,-12.7,12.9,14.2],[11.7,12.7,6,6.95],[-3.4,-1.2,20.2,21],[1.2,3.4,20.2,21],[-5,-3.9,17,20],[3.9,5,17,20],...benches.map(([x,z,a])=>abs(cos(a))>.5?[x-.95,x+.95,z-.35,z+.35]:[x-.35,x+.35,z-.95,z+.95]),...loungers.map(([x,z])=>[x-.4,x+.4,z-.85,z+.85])]
+// Kafes: kapısı eve bakan yüzde; kapalıyken içeridekiler çıkamaz
+export const cage={x:-1.8,z:27,r:1.25,shut:false}
+export const applyCage=v=>{cage.shut=!!v}
+export const inCage=(x,z)=>abs(x-cage.x)<cage.r&&abs(z-cage.z)<cage.r
+export const jailed=p=>cage.shut&&inCage(p.x,p.z)&&!atTable(p)&&!(p.rest>=0)
+const bars=(x,z)=>{const dx=x-cage.x,dz=z-cage.z,d=Math.max(abs(dx),abs(dz));return d>cage.r-.3&&d<cage.r+.3&&!(!cage.shut&&dz<0&&abs(dx)<.4)}
 export const inside=(x,z,r=0,y=0)=>rooms.some(([a,b,c,d])=>x>a+.15+r&&x<b-.15-r&&z>c+.15+r&&z<d-.15-r)||outside(x,z,r)||
  y<2.6&&doors.some(([a,b,s])=>{const [u,v]=s?[z-b,x-a]:[x-a,z-b];return abs(u)<.95-r&&abs(v)<.5+r})
 export function clear(x,z){
+ if(bars(x,z))return false
  if(solid.some(([a,b,r])=>hypot(x-a,z-b)<r+.245))return false
  if(z<5.24&&abs(x)<6.06&&z>-5.24)return !(x<-1.51&&z< -2.24)&&!(x>-.34&&z<-4.57)&&!(x>4.28&&z< -2.22)&&!(x>2.26&&z>3.92)&&!(x< -5&&z>-.46)&&!(abs(x)>5.44&&(abs(z)>1.15||x>0))
  return (z>6||z>5.2&&abs(x)<.66)&&inside(x,z,.3)&&!blocks.some(([a,b,c,d])=>x>a-.245&&x<b+.245&&z>c-.245&&z<d+.245)

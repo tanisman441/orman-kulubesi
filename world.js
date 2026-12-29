@@ -3,7 +3,7 @@ import {room} from './room.js'
 import {table,board,makeDeck} from './deck.js'
 import {friend} from './friends.js'
 import {ids} from './rules.js'
-import {angles,clear,inside,atTable,rests,movers,exit,ground,inPool,outside,tramp,carry,applyMoved} from './harita.js'
+import {angles,clear,inside,atTable,rests,movers,exit,ground,inPool,outside,tramp,carry,applyMoved,applyCage,cage,inCage} from './harita.js'
 import {annex,knockables} from './odalar.js'
 import {yard} from './bahce.js'
 import {cinema} from './sinema.js'
@@ -100,7 +100,8 @@ export function world({state,send,pick,seat,act,sound}){
   movers.forEach((m,k)=>put('m',k,m.x,m.y+(m.h-m.y)/2,m.z,Math.max(.3,m.r),{pot:'Saksı',lamp:'Lamba',chair:'Sandalye'}[m.k]))
   return best
  }
- let kickAt=0
+ let kickAt=0,pushed=0
+ const nearCage=()=>{const dx=cage.x-x,dz=cage.z-z,l=Math.hypot(dx,dz);return inCage(x,z)?cage.shut:l<3&&(dx*-sin(yaw)+dz*-cos(yaw))/l>.55}
  function kickBall(power){ // önündeki topa vur
   const g=state();for(const k of [16,17]){const o=g.items?.[k],m=things[k].position;if(!o||o.by>=0)continue
    const dx=m.x-x,dz=m.z-z,l=Math.hypot(dx,dz);if(l>(power===2?1.7:.62)||now<kickAt||m.y>1.6+ground(x,z))continue
@@ -118,6 +119,7 @@ export function world({state,send,pick,seat,act,sound}){
   const hitAt=aimBody(2.7,.3);let best=-1,part=0,pt=null
   if(hitAt){best=hitAt.i;part=hitAt.part;const v=buddies[best].parts[part].o.worldToLocal(hitAt.at.clone());pt=[v.x,v.y,v.z].map(n=>+n.toFixed(3))}
   if(kind==='slap'&&!atTable(me)&&!(hitAt&&hitAt.s<100)&&kickBall(2))return
+  if(kind==='slap'&&!atTable(me)&&!(hitAt&&hitAt.s<100)&&nearCage()){if(inCage(x,z))sound('knock');else act('cage');return}
   camera.getWorldDirection(v2);const from=atTable(me)?camera.position.clone():new T.Vector3(x,1.6+y,z)
   if(tp)v2.y=0,v2.normalize()
   buddies.forEach((b,i)=>{
@@ -156,6 +158,7 @@ export function world({state,send,pick,seat,act,sound}){
   }
   if(a.kind==='grab')sound('pop')
   if(a.kind==='wand')sound('win')
+  if(a.kind==='cage'){sound('knock');const m=a.at[state().you];if(m&&m[2]!==pushed){pushed=m[2];if(!(state().people[state().you].rest>=0)&&!clear(x,z)){x=m[0];z=m[1]}}}
   if(a.kind==='drop'){
    sound('pop');if(a.t==='p'&&a.k===state().you&&a.at){[x,z]=a.at;prevG=ground(x,z)}
    if(a.path){flying.set(a.id,{path:a.path,t:now});if(a.hits.length)later.push({t:now+a.hits[1],go:()=>hit(a.hits[0],a.from,.7)})}
@@ -269,7 +272,7 @@ export function world({state,send,pick,seat,act,sound}){
  window.addEventListener('blur',()=>{keys.clear();menu.close();drag=null;joypad.onpointerup()})
  function sync(g,force=false){
   const i=g.you,p=g.people[i]
-  deck.select(g.mode==='party'?'animals':g.mode,g.names,g.uno);applyMoved(g.moved);if(g.now)skew=g.now-Date.now()
+  deck.select(g.mode==='party'?'animals':g.mode,g.names,g.uno);applyMoved(g.moved);applyCage(g.cage);if(g.now)skew=g.now-Date.now()
   {const k=(g.epoch||0)+'|'+(p.epoch||0);if(epoch&&k!==epoch){x=p.x;z=p.z;y=vy=pose=0;held=third=false;prevG=0;keys.clear();flying.clear();slaps.length=later.length=0;oldRest=-1;oldSit=atTable(p);yaw=Math.atan2(x,z);pitch=-.135;just=true}epoch=k}
   if(i!==viewID||force){
    x=p.x;z=p.z;yaw=Math.atan2(x,z);pitch=-.135;camYaw=yaw;camPos.set(x,1.74,z)
@@ -322,11 +325,11 @@ export function world({state,send,pick,seat,act,sound}){
    if(on!==shown){shown=on;$('lens').hidden=on<0;if(on>=0){$('lens').innerHTML='<img alt="" src="'+deck.images[on].image.toDataURL()+'">';$('lens').className=on%8<4?'right':''}}
   }
   { // yakındaki koltuk ve market için tuş ipucu
-   const el=$('hover'),k=touchy||sit||modal?'':api.where()==='sinema'?'M · Video aç':rest>=0?'':api.where()==='market'?'M · Kıyafet seç':api.near()>=0?'R · Otur':''
-   if(!el.textContent||el.textContent===tipText){if(k!==tipText||el.textContent!==k)el.textContent=k;tipText=k}
+   const el=$('hover'),k=touchy||sit||modal?'':inCage(x,z)&&cage.shut?'Kafestesin! Kapı yalnızca dışarıdan açılır':rest<0&&!inCage(x,z)&&nearCage()?(cage.shut?'K · Kafesi aç':'K · Kafesi kapat'):api.where()==='sinema'?'M · Video aç':rest>=0?'':api.where()==='market'?'M · Kıyafet seç':api.near()>=0?'R · Otur':''
+   if(k.includes('afes'))el.textContent=tipText;if(!el.textContent||el.textContent===tipText){if(k!==tipText||el.textContent!==k)el.textContent=k;tipText=k}
   }
   const carrier=sit?-1:holder(g.you)
-  if(me.hold&&!modal){$('hover').textContent='Bırak: E  ·  Fırlat: tıkla  ·  Uzaklık: tekerlek'}else if(wand()&&!sit&&!modal&&(locked()||free)){const w=aimWand();$('hover').textContent=w?w.name+' · E basılı tut, taşı':'Asa sende · birine ya da bir eşyaya bak'}
+  if(me.hold&&!modal){$('hover').textContent='Bırak: E  ·  Fırlat: tıkla  ·  Uzaklık: tekerlek'}else if(wand()&&!sit&&!modal&&!tipText.includes('afes')&&(locked()||free)){const w=aimWand();$('hover').textContent=w?w.name+' · E basılı tut, taşı':'Asa sende · birine ya da bir eşyaya bak'}
   ghost.hurt=Math.max(0,ghost.hurt-dt);ghost.face=Math.max(0,ghost.face-dt);if(ghost.marks.length>Math.ceil(ghost.hurt/9))ghost.marks=ghost.marks.slice(1)
   if(!sit&&rest<0&&!modal&&carrier<0){
    const f=(+keys.has('KeyW')||+keys.has('ArrowUp'))-(+keys.has('KeyS')||+keys.has('ArrowDown'))-joyY
@@ -381,7 +384,7 @@ export function world({state,send,pick,seat,act,sound}){
   pink=Math.max(0,pink-dt*.8);$('love').style.opacity=pink*.8
   const fov=61-6*focus+(run?6:0)+Math.max(0,1.43-aspect)*31
   if(Math.abs(camera.fov-fov)>.005){camera.fov+=(fov-camera.fov)*(just?1:1-Math.exp(-dt*12));camera.updateProjectionMatrix()}
-  updateRoom(t);updateYard(t);{ // dışarıda gökyüzü mavi, gölgeler bahçede
+  updateRoom(t);updateYard(t,dt);{ // dışarıda gökyüzü mavi, gölgeler bahçede
    const o=camera.position.z>15&&outside(camera.position.x,camera.position.z),k=just?1:1-Math.exp(-dt*3);scene.background.lerp(o?day:dusk,k);scene.fog.color.lerp(o?fogB:fogA,k);scene.fog.density+=((o?.009:.028)-scene.fog.density)*k
    const far=z>15;if(far!==out){out=far;const u=scene.userData.sun;if(far){u.target.position.set(-2,0,27);u.position.set(12,19,39)}else{u.target.position.set(1,0,7);u.position.set(-12.8,10.9,-15.1)}u.target.updateMatrixWorld();renderer.shadowMap.needsUpdate=true}
   }
@@ -468,7 +471,7 @@ export function world({state,send,pick,seat,act,sound}){
   $('load').hidden=true
  }
  requestAnimationFrame(frame)
- return api={where(){return x<-16.5&&z>16.5?'sinema':z>15.2&&z<22&&Math.abs(x)<5?'market':outside(x,z)?'bahce':''},film,mirror(v){mirror=v},get table(){return atTable(state().people[state().you])},near(){ // yakındaki boş koltuk
+ return api={cage(){if(!nearCage())return;if(inCage(x,z))sound('knock');else act('cage')},where(){return x<-16.5&&z>16.5?'sinema':z>15.2&&z<22&&Math.abs(x)<5?'market':outside(x,z)?'bahce':''},film,mirror(v){mirror=v},get table(){return atTable(state().people[state().you])},near(){ // yakındaki boş koltuk
   const g=state(),me=g.people[g.you];let k=-1,far=1.75;if(atTable(me)||me.rest>=0)return -1
   rests.forEach((q,j)=>{const l=Math.hypot(q[0]-x,q[1]-z);if(l<far&&!g.people.some(p=>p&&p.rest===j)&&!(q[4]!=null&&g.tips?.[q[4]])){far=l;k=j}});return k},
   sync,deck,fx,slap,lock,unlock,menu,jump(){keys.add('Space')},crouch(){held=!held;return held},view(){third=!third},dbg:{aimBody,aimWand,aimRay,get v(){return {x,y,z,yaw,pose,tp,low,run,dist}},buddies,camera,go(a,b,c=yaw,d=0){x=a;z=b;yaw=c;pitch=d}}}

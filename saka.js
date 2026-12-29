@@ -1,17 +1,17 @@
 // Tokat ve fırlatma kuralları. Odayı açan tarayıcıda (ya da botla oynarken yerelde) çalışır, sonucu emit() ile herkese gider.
-import {clear,inside,outside,atTable,eye,spot,rests,movers,hoop,dartboard,ground,level,field,pedestal,doors,carry,place,applyMoved} from './harita.js'
+import {clear,inside,outside,atTable,eye,spot,rests,movers,hoop,dartboard,ground,level,field,pedestal,doors,carry,place,applyMoved,cage,inCage,jailed,applyCage} from './harita.js'
 const {sin,cos,hypot,min,max,abs}=Math
 export const kinds=['Domates','Kurabiye','Ördek','Top','Elma','Terlik','Kozalak','Marşmelov','Yastık','Yastık','Kocaman top','Basket topu','Basket topu','Dart','Dart','Dart','Futbol topu','Deniz topu','Sihirli asa']
 export const WAND=18,isDart=k=>k>12&&k<16
 const home=[...[0,1,2,3].flatMap(k=>{const a=Math.PI/4+k*Math.PI/2;return [[1.16*sin(a),.86,1.16*cos(a)],[.74*sin(a),.86,.74*cos(a)]]}),[3.05,.15,1.9],[-2.75,.15,3.3],[-2.6,.24,-1.75],[12,.15,12.4],[11.4,.15,8.6],[12,.93,6.55],[12.2,.93,6.55],[12.4,.93,6.55],[field.x,.15,31.5],[8.5,.1,30],[pedestal[0],1.3,pedestal[1]]]
 export const size=k=>k===16?.15:k===17?.22:k===18?.1:k>12?.05:k>10?.15:k===10?.24:k>7?.17:.09
 export const items=()=>home.map(([x,y,z])=>({x,y,z,by:-1,away:0}))
-export const upgrade=g=>{if(!Array.isArray(g.items)||g.items.length!==home.length)g.items=items();if(g.tips?.length!==movers.length)g.tips=movers.map(()=>null);g.people.forEach((p,i)=>{if(!p)return;p.hurt||=0;p.face??=p.hurt;p.marks||=[];if(p.sit&&p.seat==null)p.seat=i%4});if(!g.moved){g.moved={}}applyMoved(g.moved);return g}
+export const upgrade=g=>{if(!Array.isArray(g.items)||g.items.length!==home.length)g.items=items();if(g.tips?.length!==movers.length)g.tips=movers.map(()=>null);g.people.forEach((p,i)=>{if(!p)return;p.hurt||=0;p.face??=p.hurt;p.marks||=[];if(p.sit&&p.seat==null)p.seat=i%4});if(!g.moved){g.moved={}}applyMoved(g.moved);applyCage(g.cage);return g}
 const rolling=new WeakMap(),paths=g=>{if(!rolling.has(g))rolling.set(g,new Map());return rolling.get(g)}
 function now3(g,k){const o=g.items[k],f=paths(g).get(k);if(!f)return [o.x,o.y,o.z];const n=min(f.path.length/3-1,Math.floor((Date.now()-f.t)/50));return f.path.slice(n*3,n*3+3)}
 const heldBy=(g,t,k)=>g.people.findIndex(p=>p?.hold&&p.hold.t===t&&p.hold.k===k)
 export function drop(g,i){if(g.people[i]?.hold)settle(g,i);const h=heldBy(g,'p',i);if(h>=0)g.people[h].hold=null;(g.items||[]).forEach((o,k)=>{if(o.by===i){[o.x,o.y,o.z]=home[k];o.by=-1;o.away=0}})}
-const pack=g=>({hurt:g.people.map(p=>p?Math.round(p.hurt||0):0),items:g.items,tips:g.tips.map(t=>t&&t.a),rest:g.people.map(p=>p?p.rest??-1:-1),hoops:g.people.map(p=>p?.hoops||0),darts:g.people.map(p=>p?.darts||0),goals:g.people.map(p=>p?.goals||0),face:g.people.map(p=>p?Math.round(p.face||0):0),marks:g.people.map(p=>p?p.marks||[]:[]),hold:g.people.map(p=>p?.hold||null),tab:g.people.map(p=>p?[!!p.sit,!!p.up,p.seat??null]:null),moved:g.moved})
+const pack=g=>({hurt:g.people.map(p=>p?Math.round(p.hurt||0):0),items:g.items,tips:g.tips.map(t=>t&&t.a),rest:g.people.map(p=>p?p.rest??-1:-1),hoops:g.people.map(p=>p?.hoops||0),darts:g.people.map(p=>p?.darts||0),goals:g.people.map(p=>p?.goals||0),face:g.people.map(p=>p?Math.round(p.face||0):0),marks:g.people.map(p=>p?p.marks||[]:[]),hold:g.people.map(p=>p?.hold||null),tab:g.people.map(p=>p?[!!p.sit,!!p.up,p.seat??null]:null),moved:g.moved,cage:!!g.cage})
 
 // Eşyanın uçuşu bir kez burada hesaplanır; herkes aynı yolu oynatır (saniyede 20 nokta).
 function flight(g,i,k,d,go){ // go: elden değil, verilen yerden ve hızla başlar
@@ -65,7 +65,7 @@ function flight(g,i,k,d,go){ // go: elden değil, verilen yerden ve hızla başl
  note();return {path,hits,end:[x,y,z],win,knocked}
 }
 
-export const acts=['slap','kiss','grab','throw','rest','knock','kick','wand']
+export const acts=['slap','kiss','grab','throw','rest','knock','kick','wand','cage']
 function launch(g,i,k,f,quick){ // uçuşu eşyaya işler
  const o=g.items[k],now=Date.now();paths(g).set(k,{path:f.path,t:now})
  ;[o.x,o.y,o.z]=f.end.map(v=>+v.toFixed(3));o.by=-1;o.free=now+(quick?0:f.path.length/3*50);o.away=now+f.path.length/3*50+(k===16&&f.win?1500:k===WAND?60000:k>10?(k>15?40000:9000):25000)
@@ -75,7 +75,7 @@ function launch(g,i,k,f,quick){ // uçuşu eşyaya işler
 function settle(g,i,fling){ // asa bırakır
  const p=g.people[i],h=p.hold;p.hold=null;if(!h)return null
  const at=carry(p,h,h.t==='i'?size(h.k):0),away=(x,z)=>doors.every(d=>hypot(d[0]-x,d[1]-z)>1.25)&&g.people.every((q,j)=>!q||atTable(q)||hypot(q.x-x,q.z-z)>.75)&&movers.every((m,j)=>j===h.k||hypot(m.x-x,m.z-z)>.6)
- if(h.t==='p'){const o=g.people[h.k];if(!o||atTable(o))return null;const q=place(at[0],at[2])||[p.x,p.z];[o.x,o.z]=q;return {t:'p',k:h.k,at:q}}
+ if(h.t==='p'){const o=g.people[h.k];if(!o||atTable(o))return null;const q=place(at[0],at[2])||[p.x,p.z];[o.x,o.z]=q;if(inCage(...q)&&!inCage(p.x,p.z)){q[0]=o.x=max(cage.x-.8,min(cage.x+.8,o.x));q[1]=o.z=max(cage.z-.8,min(cage.z+.8,o.z));g.cage=true;applyCage(true)}if(jailed(o))o.jailAt=Date.now();return {t:'p',k:h.k,at:q}}
  if(h.t==='m'){const q=place(at[0],at[2],away);if(q)g.moved[h.k]=[...q,+(p.yaw||0).toFixed(2)];g.tips[h.k]=null;applyMoved(g.moved);return {t:'m',k:h.k}}
  const v=fling?11:0,c=cos(p.pitch||0),f=flight(g,i,h.k,[0,0,0],[...at,-sin(p.yaw)*c*v,sin(p.pitch||0)*v+(v?1.2:0),-cos(p.yaw)*c*v]);launch(g,i,h.k,f)
  return {t:'i',k:h.k,id:h.k,path:f.path,hits:f.hits,win:f.win,knocked:f.knocked}
@@ -102,7 +102,7 @@ export function play(g,i,a,emit){
   o.by=i;o.away=0;paths(g).delete(a.id);emit({type:'fx',kind:'grab',from:i,id:a.id,...pack(g)})
  }else if(a.type==='rest'){ // koltuk ve sandalyeler
   if(a.id===-1){p.rest=-1}
-  else{const q=rests[a.id];if(!q||atTable(p)||g.people.some(o=>o&&o.rest===a.id)||q[4]!=null&&g.tips[q[4]]||hypot(q[0]-p.x,q[1]-p.z)>2.6)return;p.rest=a.id;p.walk=false;p.y=0;p.low=false}
+  else{const q=rests[a.id];if(!q||jailed(p)||atTable(p)||g.people.some(o=>o&&o.rest===a.id)||q[4]!=null&&g.tips[q[4]]||hypot(q[0]-p.x,q[1]-p.z)>2.6)return;p.rest=a.id;p.walk=false;p.y=0;p.low=false}
   emit({type:'fx',kind:'rest',from:i,...pack(g)})
  }else if(a.type==='knock'){ // devir ya da kaldır
   const m=movers[a.id];if(!m||heldBy(g,'m',a.id)>=0||now-(p.knockAt||0)<300||hypot(m.x-p.x,m.z-p.z)>2.8)return
@@ -118,11 +118,16 @@ export function play(g,i,a,emit){
   const at=now3(g,k);if(hypot(at[0]-p.x,at[2]-p.z)>2.1)return
   p.kickAt=now;const s=[3.1,5.6,10.5][a.p]||3.1,up=[.3,1.1,3.1][a.p]||.3,f=flight(g,i,k,[0,0,0],[at[0],max(at[1],level(at[0],at[2])+size(k)),at[2],sin(a.a)*s,up,cos(a.a)*s])
   launch(g,i,k,f,true);emit({type:'fx',kind:'throw',kick:true,from:i,id:k,path:f.path,hits:f.hits,win:f.win,knocked:f.knocked,...pack(g)})
+ }else if(a.type==='cage'){ // kapıyı yalnızca dışarıdaki açıp kapatır
+  if(atTable(p)||inCage(p.x,p.z)||now-(p.knockAt||0)<400||hypot(p.x-cage.x,p.z-cage.z)>3.2||heldBy(g,'p',i)>=0)return
+  p.knockAt=now;g.cage=!g.cage;applyCage(g.cage)
+  if(g.cage)g.people.forEach(q=>{if(q&&!atTable(q)&&!(q.rest>=0)&&abs(q.x-cage.x)<cage.r+.3&&abs(q.z-cage.z)<cage.r+.3){if(!clear(q.x,q.z)){const f=abs(q.x-cage.x)<.5&&q.z<cage.z?1:0;q.x=max(cage.x-.8,min(cage.x+.8,q.x));q.z=f||inCage(q.x,q.z)?max(cage.z-.8,min(cage.z+.8,q.z)):q.z;q.push=(q.push||0)+1}q.jailAt=now}})
+  emit({type:'fx',kind:'cage',from:i,at:g.people.map(q=>q?[q.x,q.z,q.push||0]:null),...pack(g)})
  }else if(a.type==='wand'){
   if(a.off){if(!p.hold)return;const r=settle(g,i,!!a.fling);emit({type:'fx',kind:'drop',from:i,...r,...pack(g)});return}
   if(Number.isFinite(a.d)&&p.hold){p.hold.d=max(1.5,min(8,a.d));emit({type:'fx',kind:'tick',...pack(g)});return}
   const k=a.k;if(g.items[WAND].by!==i||p.hold||atTable(p)||!Number.isInteger(k)||heldBy(g,a.t,k)>=0||heldBy(g,'p',i)>=0)return
-  let q;if(a.t==='p'){const o=g.people[k];if(!o||k===i)return;q=spot(o);if(hypot(q[0]-p.x,q[1]-p.z)>10)return
+  let q;if(a.t==='p'){const o=g.people[k];if(!o||k===i||jailed(o)||jailed(p))return;q=spot(o);if(hypot(q[0]-p.x,q[1]-p.z)>10)return
    if(o.hold)settle(g,k);[o.x,o.z]=q;o.rest=-1;o.walk=false;if(atTable(o)){if(g.phase==='lobby'){o.sit=false;o.seat=null}else o.up=true}}
   else if(a.t==='i'){const o=g.items[k];if(!o||k===WAND||o.by>=0)return;const v=now3(g,k);if(hypot(v[0]-p.x,v[2]-p.z)>10)return;[o.x,o.y,o.z]=v;o.away=0;paths(g).delete(k);q=[v[0],v[2]]}
   else if(a.t==='m'){const m=movers[k];if(!m||hypot(m.x-p.x,m.z-p.z)>10)return;q=[m.x,m.z];g.people.forEach(o=>{if(o&&o.rest>=0&&rests[o.rest][4]===k)o.rest=-1})}
@@ -131,7 +136,7 @@ export function play(g,i,a,emit){
  }
 }
 export function fresh(g){ // her şey ilk haline
- g.items=items();g.tips=movers.map(()=>null);g.moved={};applyMoved(g.moved);paths(g).clear()
+ g.items=items();g.tips=movers.map(()=>null);g.moved={};g.cage=false;applyCage(false);applyMoved(g.moved);paths(g).clear()
  for(const p of g.people)if(p)Object.assign(p,{hurt:0,face:0,marks:[],hold:null,rest:-1,y:0,pose:0,walk:false,low:false})
 }
 export function free(g,i){ // takılan kişi için: elindekini bırakır, onu tutan da bırakır
