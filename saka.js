@@ -6,7 +6,7 @@ const home=[...[0,1,2,3].flatMap(k=>{const a=Math.PI/4+k*Math.PI/2;return [[1.16
 export const size=k=>k===10?.24:k>7?.17:.09
 export const items=()=>home.map(([x,y,z])=>({x,y,z,by:-1,away:0}))
 export const upgrade=g=>{if(!Array.isArray(g.items)||g.items.length!==home.length)g.items=items();g.people.forEach((p,i)=>{if(!p)return;p.hurt||=0;if(p.sit&&p.seat==null)p.seat=i%4});return g}
-export const eye=(p,i)=>p.sit?[sin(angles[p.seat])*2.62,1.62,cos(angles[p.seat])*2.62]:[p.x,1.74,p.z]
+export const eye=(p,i)=>p.sit?[sin(angles[p.seat])*2.62,1.62,cos(angles[p.seat])*2.62]:[p.x,(p.low?1.1:1.74)+(p.y||0),p.z]
 export const spot=(p,i)=>p.sit?[sin(angles[p.seat])*1.965,cos(angles[p.seat])*1.965]:[p.x,p.z]
 export function drop(g,i){(g.items||[]).forEach((o,k)=>{if(o.by===i){[o.x,o.y,o.z]=home[k];o.by=-1;o.away=0}})}
 const pack=g=>({hurt:g.people.map(p=>p?Math.round(p.hurt||0):0),items:g.items})
@@ -32,8 +32,8 @@ function flight(g,i,k,d){
   if(y<r){y=r;vy=vy<-.7?-vy*.42:0;vx*=.86;vz*=.86}
   g.people.forEach((p,j)=>{
    if(!p||j===i||hits.length)return
-   const [hx,hz]=spot(p,j),hy=p.sit?1.47:1.21,q=hypot(x-hx,y-hy,z-hz)
-   if(q<.45+r||(hypot(x-hx,z-hz)<.32+r&&y<hy&&y>.3)){
+   const [hx,hz]=spot(p,j),hy=p.sit?1.47:(p.low?.85:1.21)+(p.y||0),q=hypot(x-hx,y-hy,z-hz)
+   if(q<.45+r||(hypot(x-hx,z-hz)<.32+r&&y<hy&&y>.3+(p.sit?0:p.y||0))){
     hits.push(j,+(n/120).toFixed(2))
     const l=hypot(x-hx,z-hz)||1;vx=(x-hx)/l*2.2;vz=(z-hz)/l*2.2;vy=1.8
    }
@@ -45,7 +45,7 @@ function flight(g,i,k,d){
  note();return {path,hits,end:[x,y,z]}
 }
 
-export const acts=['slap','grab','throw']
+export const acts=['slap','kiss','grab','throw']
 export function play(g,i,a,emit){
  upgrade(g);const p=g.people[i],now=Date.now();if(!p)return
  if(a.type==='slap'){
@@ -53,11 +53,16 @@ export function play(g,i,a,emit){
   const [x,z]=spot(p,i),[u,v]=spot(o,a.id)
   if(!(p.sit&&o.sit)&&hypot(x-u,z-v)>3)return
   p.slapAt=now;o.hurt=min(100,(o.hurt||0)+9);emit({type:'fx',kind:'slap',from:i,to:a.id,...pack(g)})
+ }else if(a.type==='kiss'){
+  const o=g.people[a.id];if(!o||a.id===i||now-(p.slapAt||0)<330)return
+  const [x,z]=spot(p,i),[u,v]=spot(o,a.id)
+  if(!(p.sit&&o.sit)&&hypot(x-u,z-v)>3)return
+  p.slapAt=now;o.hurt=max(0,(o.hurt||0)-14);emit({type:'fx',kind:'kiss',from:i,to:a.id,...pack(g)})
  }else if(a.type==='grab'){
   const o=g.items[a.id],e=eye(p,i)
   if(!o||o.by>=0||now<(o.free||0)||g.items.some(q=>q.by===i)||hypot(o.x-e[0],o.z-e[2])>(p.sit?4.2:2.6))return
   o.by=i;o.away=0;emit({type:'fx',kind:'grab',from:i,id:a.id,...pack(g)})
- }else{
+ }else if(a.type==='throw'){
   const k=g.items.findIndex(o=>o.by===i),d=Array.isArray(a.d)?a.d.slice(0,3).map(Number):[]
   const l=hypot(...d);if(k<0||d.length!==3||!Number.isFinite(l)||l<.01)return
   const f=flight(g,i,k,d.map(v=>v/l)),o=g.items[k]

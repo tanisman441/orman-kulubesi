@@ -22,14 +22,23 @@ function sound(f=350,down=false){
  }catch{}
 }
 function notify(t,ms=2750){clearTimeout(toastTimer);$('message').textContent=t;toastTimer=setTimeout(()=>$('message').textContent='',ms)}
+let beat=0,beatAt=0
 function noise(type){ // tokat şaklaması, savurma, eşya alma
  if(!audio)return
  try{
   ac??=new AudioContext();if(ac.state==='suspended')ac.resume()
   if(type==='pop'){sound(520);return}
+  if(type==='jump'){sound(260);return}
+  if(type==='kiss'){sound(880);setTimeout(()=>sound(1320),70);return}
+  let loud=.75,tone=1500
+  if(type==='slap'){ // art arda vurdukça kısılır, vuruşlar ritim tutar
+   const now=performance.now();beat=now-beatAt<1300?beat+1:0;beatAt=now
+   loud=Math.max(.2,.75*.88**beat);tone=[1500,1050,1300,800][beat%4]
+   if(beat){const o=ac.createOscillator(),w=ac.createGain(),c=ac.currentTime;o.frequency.setValueAtTime(beat%2?170:120,c);o.frequency.exponentialRampToValueAtTime(48,c+.13);w.gain.setValueAtTime(loud*.6,c);w.gain.exponentialRampToValueAtTime(.0001,c+.17);o.connect(w).connect(ac.destination);o.start(c);o.stop(c+.18)}
+  }
   const t=ac.currentTime,long=type==='slap'?.16:.2,b=ac.createBuffer(1,ac.sampleRate*long,ac.sampleRate),d=b.getChannelData(0)
   for(let i=0;i<d.length;i++){const q=i/d.length;d[i]=(Math.random()*2-1)*(type==='slap'?(1-q)**5:Math.sin(q*Math.PI)**2)}
-  const n=ac.createBufferSource(),f=ac.createBiquadFilter(),v=ac.createGain();n.buffer=b;f.type='bandpass';f.Q.value=.7;f.frequency.value=type==='slap'?1500:650;v.gain.value=type==='slap'?.75:.14
+  const n=ac.createBufferSource(),f=ac.createBiquadFilter(),v=ac.createGain();n.buffer=b;f.type='bandpass';f.Q.value=.7;f.frequency.value=type==='slap'?tone:650;v.gain.value=type==='slap'?loud:.14
   n.connect(f).connect(v).connect(ac.destination);n.start(t)
  }catch{}
 }
@@ -58,7 +67,7 @@ function draw(){
  if(lobby){
   $('title').textContent='Orman Kulübesi'
   $('status').textContent=alone?(file?'Tek kişilik oyun':live?'Lobin açık':'Bağlanıyor…'):'Masada '+sitting.length+' / 4'+(list.length>sitting.length?'  ·  Ayakta '+(list.length-sitting.length):'')
-  if(!me.sit)$('hint').textContent=touch?'Sol çubukla yürü • Sürükleyerek etrafa bak':'Tıkla, fareyle bak  ·  WASD yürü  ·  R otur  ·  E tokat'
+  if(!me.sit)$('hint').textContent=touch?'Sol çubukla yürü • Sürükleyerek etrafa bak':'WASD yürü  ·  Shift koş  ·  Boşluk zıpla  ·  C eğil  ·  E tokat  ·  Q öp  ·  G hareketler  ·  V kamera'
   if(!me.sit||!alone)action('actions',me.sit?'Kalk':full?'Masa dolu':'Masaya otur',seat,me.sit?'':'gold','home',!me.sit&&full)
   if(alone)action('actions','Botla oyna',solo,'teal','play')
   else if(host&&sitting.length>1)action('actions','Oyunu başlat',()=>send('start'),'gold','play')
@@ -311,12 +320,12 @@ function bind(){
  $('animals').onclick=()=>send('mode',{mode:'animals'})
 
  $('custom').onclick=()=>ozel.pool&&s.mode!=='custom'?useOwn():ownCards()
- $('slap').onclick=()=>stage.slap()
+ $('slap').onclick=()=>stage.slap();$('kiss').onclick=()=>stage.slap('kiss');$('jump').onclick=()=>stage.jump();$('crouch').onclick=()=>$('crouch').classList.toggle('on',stage.crouch());$('emote').onclick=()=>stage.menu.active?stage.menu.close():stage.menu.open();$('cam').onclick=()=>stage.view()
  $('wave').onclick=()=>send('wave');$('sound').onclick=()=>{audio=!audio;sound();draw()}
  $('screen').onclick=async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen()}catch{notify('Tam ekran için F11 tuşunu kullan.')}}
  $('book').onclick=()=>panel('book','Tur geçmişi','<div class="list">'+(s.history.slice().reverse().map(h=>'<div><small>'+esc(s.people[h.i]?.name)+'</small><br>'+esc(h.text)+' <b>'+esc(h.reply||'')+'</b></div>').join('')||'<p>Henüz hamle yok.</p>')+'</div>')
  $('help').onclick=()=>{
-  panel('help','Ben Kimim?','<div class="list"><div><b>Bak</b> Ekrana bir kez tıkla, sonra fareyi oynatman yeter. Esc fareyi geri verir. Telefonda sürükle.</div><div><b>Yürü</b> WASD veya sol çubuk. R ile otur, kalk.</div><div><b>E ile tokat</b> at, uyuyanı dürt. Üst üste yedikçe yüzü yavaşça morarır, sonra kendiliğinden geçer.</div><div><b>Fırlat</b> Masadaki veya yerdeki eşyaya tıkla, al. Bir daha tıkla, baktığın yere fırlat.</div><div><b>Düğmeler</b> 1, 2, 3 ve 4 tuşlarıyla da çalışır.</div><div><b>Davet et</b> ile bağlantıyı paylaş. İsim değiştirmek için sol üstteki patiye dokun. Herkes oturunca oda sahibi başlatır.</div><div><b>Alnındaki kartı bul.</b> Desteyi lobide oda sahibi seçer: Hayvanlar ya da kendi yüklediğin Süper Kahraman kartları. Başkalarının kartlarını görürsün. Masayı sürükleyerek yanlara bakabilirsin.</div><div>Bir soru sor. Sıradaki oyuncu sana cevap verir ve sıra ona geçer. Kartları dokunarak kapat veya tekrar aç.</div><div><b>Pas</b> ile sıranı ver. Tahmin etmek için Tahmin et düğmesine ve bir karta dokun. Yanlış tahmin sıranı bitirir. İki tur kazanan maçı alır.</div><div>T ile sohbet et, F ile el salla. Geçmiş için kitap simgesini kullan.</div></div>')
+  panel('help','Ben Kimim?','<div class="list"><div><b>Bak</b> Ekrana bir kez tıkla, sonra fareyi oynatman yeter. Esc fareyi geri verir. Telefonda sürükle.</div><div><b>Yürü</b> WASD veya sol çubuk. Shift koş, Boşluk zıpla, C eğil. R ile otur, kalk.</div><div><b>V</b> birinci ve üçüncü şahıs arasında geçer.</div><div><b>G basılı tut</b>, hareket çarkından seç: dans, amuda kalkma, yoga ve dahası.</div><div><b>Q ile öp.</b> Morluğu geçirir, mutlu eder.</div><div><b>E ile tokat</b> at, uyuyanı dürt. Üst üste yedikçe yüzü yavaşça morarır, sonra kendiliğinden geçer.</div><div><b>Fırlat</b> Masadaki veya yerdeki eşyaya tıkla, al. Bir daha tıkla, baktığın yere fırlat.</div><div><b>Düğmeler</b> 1, 2, 3 ve 4 tuşlarıyla da çalışır.</div><div><b>Davet et</b> ile bağlantıyı paylaş. İsim değiştirmek için sol üstteki patiye dokun. Herkes oturunca oda sahibi başlatır.</div><div><b>Alnındaki kartı bul.</b> Desteyi lobide oda sahibi seçer: Hayvanlar ya da kendi yüklediğin Süper Kahraman kartları. Başkalarının kartlarını görürsün. Masayı sürükleyerek yanlara bakabilirsin.</div><div>Bir soru sor. Sıradaki oyuncu sana cevap verir ve sıra ona geçer. Kartları dokunarak kapat veya tekrar aç.</div><div><b>Pas</b> ile sıranı ver. Tahmin etmek için Tahmin et düğmesine ve bir karta dokun. Yanlış tahmin sıranı bitirir. İki tur kazanan maçı alır.</div><div>T ile sohbet et, F ile el salla. Geçmiş için kitap simgesini kullan.</div></div>')
   action('content','Anladım',close,'teal')
  }
  window.addEventListener('keydown',e=>{
@@ -325,6 +334,7 @@ function bind(){
   if(!$('panel').hidden){if(digit&&modal==='reply')$('answers').children[digit-1]?.click();if(e.code==='Escape'&&!$('exit').hidden)close();return}
   if(digit)(digit==='4'?$('extras').children[0]:$('actions').children[digit-1])?.click()
   if(e.code==='KeyE')stage.slap()
+  if(e.code==='KeyQ')stage.slap('kiss')
   if(e.code==='KeyR')seat()
   if(e.code==='KeyF')send('wave')
   if(e.code==='KeyT'){e.preventDefault();chat()}
@@ -341,7 +351,7 @@ try{
   const ask=setInterval(()=>{if(done)clearInterval(ask);else try{window.opener.postMessage('orman-hazir','*')}catch{clearInterval(ask)}},400);setTimeout(()=>clearInterval(ask),20000)
  }
  stage=world({state:()=>s,send:motion,pick,seat,act,sound:noise})
- bind();home()
+ bind();home();if(location.hostname==='localhost'||location.search.includes('dbg'))window.__o={stage,get s(){return s}}
  if(!file){
   try{token=sessionStorage.getItem('orman-'+code)||''}catch{}
   if(code&&!token){

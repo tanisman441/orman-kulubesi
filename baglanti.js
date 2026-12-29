@@ -49,7 +49,7 @@ function openRoom(code){
     if(r.peers[index]!==ws)return
     if(a.type==='move'){
      if(now<frame)return;frame=now+34+r.links.size*5;moving(r.g,index,a)
-     const {x,z,yaw,pitch,walk,hover}=r.g.people[index],m=JSON.stringify({type:'move',index,x,z,yaw,pitch,walk,hover})
+     const {x,z,y,yaw,pitch,walk,run,low,pose,hover}=r.g.people[index],m=JSON.stringify({type:'move',index,x,z,y,yaw,pitch,walk,run,low,pose,hover})
      r.peers.forEach((w,i)=>{if(i!==index&&w&&!w.busy?.())w.send(m)});return
     }
     if(acts.includes(a.type)){play(r.g,index,a,all);return}

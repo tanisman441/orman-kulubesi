@@ -72,4 +72,12 @@ kbd{font:inherit;font-size:.72em;min-width:1.5em;padding:.12em .3em;border-radiu
 #modebar button:disabled{opacity:.95;filter:none}
 #lens{position:absolute;top:38%;left:3%;width:min(18%,27vh);pointer-events:none;z-index:1;filter:drop-shadow(0 .5em .6em #0b0318ae)}
 #lens.right{left:auto;right:3%}#lens img{display:block;width:100%;border-radius:5%}
-@media not all and (pointer:coarse){#slap{display:none}}
+@media not all and (pointer:coarse){#moves{display:none!important}}
+
+#love{position:absolute;inset:0;pointer-events:none;opacity:0;background:radial-gradient(ellipse at center,transparent 45%,#ff7fa866 78%,#ff4f7dbb)}
+#moves{position:absolute;right:3%;bottom:19%;display:grid;grid-template-columns:1fr 1fr;gap:.45em;font-size:.86em}#moves .on{background:#ffbd52}
+#wheel{position:absolute;left:50%;top:50%;width:21em;height:21em;transform:translate(-50%,-50%);border-radius:50%;background:radial-gradient(circle,#2a1710b8 0 34%,#2a1710e6 35%);box-shadow:0 0 0 .2em #ffdf9d66;z-index:4}
+#wheel[hidden]{display:none}
+#wheel button{position:absolute;transform:translate(-50%,-50%);width:3.1rem;height:3.1rem;padding:0;border:0;border-radius:50%;background:none;box-shadow:none;font-size:1.75em;line-height:1}
+#wheel button.on{background:#ffbd52;transform:translate(-50%,-50%) scale(1.2)}
+#wheel b{position:absolute;inset:36%;display:grid;place-items:center;text-align:center;color:#fff1ca;font-size:.95em}

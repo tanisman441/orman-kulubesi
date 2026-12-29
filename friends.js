@@ -3,11 +3,11 @@ import {colors,angles} from './rules.js'
 const bright=['#ffbb45','#c9ea64','#8ee9e0','#ffc4b3'],shades=['#267368','#bc4539','#d07930','#635490']
 const ink='#392018'
 export function friend(scene,i,deck){
- const root=group(scene),body=group(root),head=group(body,0,1.21,0),skin=colors[i%colors.length],hat=group(head),coat=shades[(i+(i>>2))%4],face=group(head)
+ const root=group(scene),rig=group(root),body=group(rig),head=group(body,0,1.21,0),skin=colors[i%colors.length],hat=group(head),coat=shades[(i+(i>>2))%4],face=group(head)
  const shade=ao(root,0,.017,0,1.2,.83),legs=[],arms=[],eyes=[]
- egg(body,coat,0,.611,0,.324,.375,.27,24)
- egg(body,bright[(i+(i>>2))%4],0,.568,.167,.215,.222,.107,20)
- for(let j=0;j<2;j++)egg(body,ink,0,.53+j*.11,.278,.027,.027,.013)
+ egg(body,coat,0,.611,0,.324,.375,.27,36)
+ egg(body,bright[(i+(i>>2))%4],0,.575,.12,.2,.225,.185,36)
+ for(let j=0;j<2;j++)egg(body,ink,0,.52+j*.11,.303,.024,.024,.013)
  ring(body,'#ffcc6d',0,.814,0,.275,.059)
  const fabric=new T.MeshStandardMaterial({color:skin,roughness:.97,bumpMap:tex(256,256,(g,w,h)=>{
   for(let j=0;j<h;j+=4)for(let k=0;k<w;k+=4){g.fillStyle=(j+k)%8?'#999':'#fff';g.fillRect(k,j,3,3)}
@@ -18,7 +18,7 @@ export function friend(scene,i,deck){
   egg(a,coat,d*.047,-.069,.004,.116,.153,.118)
   egg(a,skin,d*.083,-.218,.04,.113,.121,.117,20)
   egg(a,bright[(i+(i>>2))%4],d*.018,-.181,.127,.052,.054,.045)
-  let l=group(root,d*.144,.353,0);legs.push(l)
+  let l=group(rig,d*.144,.353,0);legs.push(l)
   egg(l,skin,0,-.12,0,.082,.178,.084)
   egg(l,'#683926',0,-.244,.045,.118,.107,.166)
   egg(l,'#b86d36',0,-.291,.066,.119,.064,.16)
@@ -52,10 +52,12 @@ export function friend(scene,i,deck){
  lump.material.transparent=false;lump.material.depthWrite=true;lump.material.opacity=1;lump.material.color.set('#b0509a')
  const band=group(face,-.24,-.16,.36,-.5);box(band,'#f3cf9f',0,0,0,.15,.05,.012,.005).rotation.z=.6;box(band,'#f3cf9f',0,0,.003,.15,.05,.012,.005).rotation.z=-.6
  marks.forEach(m=>{m.castShadow=false});let sore=0,jx=0,jz=0,vx=0,vz=0
- let tag,oldName,lastWave,handTime=-5
+ let tag,oldName,lastWave,handTime=-5,ry=0,low=1,joy=-9,lean=-9,pose=0,poseAt=0,mix=0,hx=0,hy=0
+ const grin=egg(face,'#8c2f2f',0,-.195,.372,.062,.036,.02,16);grin.visible=false
  batch(hat)
- return {root,head,badge,arms,punch(dx,dz,f=1){vx+=dx*11*f;vz+=dz*11*f},update(p,t,dt,instant=false){
+ return {root,head,badge,arms,happy(t){joy=t},kiss(t){lean=t},punch(dx,dz,f=1){vx+=dx*11*f;vz+=dz*11*f},update(p,t,dt,instant=false){
   if(!p){root.visible=false;return}
+  if(!root.visible)instant=true
   root.visible=true
   if(p.name!==oldName){
    if(tag){root.remove(tag);tag.material.map.dispose();tag.material.dispose()}
@@ -70,12 +72,13 @@ export function friend(scene,i,deck){
   vx+=(-jx*130-vx*9)*dt;vz+=(-jz*130-vz*9)*dt;jx+=vx*dt;jz+=vz*dt
   root.position.x+=(x-root.position.x)*rate;root.position.z+=(z-root.position.z)*rate
   let a=(sit?angles[p.seat]:p.yaw)+PI-root.rotation.y;root.rotation.y+=Math.atan2(sin(a),cos(a))*rate
-  tag.position.y=sit?2.24:2;tag.visible=!sit||p.secret==null
-  body.position.y=sit?.261:.009+(p.walk?Math.abs(sin(t*8))*.067:.007*sin(t*3))
+  ry+=((sit?0:p.y||0)-ry)*(instant?1:1-Math.exp(-26*dt));low+=((p.low&&!sit?.66:1)-low)*rate
+  tag.position.y=sit?2.24:2*low+ry;tag.visible=!p.self&&(!sit||p.secret==null)
+  body.position.z=0;body.position.y=sit?.261:.009+(p.walk?Math.abs(sin(t*(p.run?12:8)))*(p.run?.1:.067):.007*sin(t*3))
   head.position.y=1.2+sin(t*2.62+i)*.013
   const gaze=Math.max(-1,Math.min(1,p.yaw))
-  head.rotation.y+=((sit?gaze*.52:sin(t*1.4+i)*.042)-head.rotation.y)*rate
-  head.rotation.x+=((sit?.126+(p.pitch||0)*.27:-(p.pitch||0)*.49)-head.rotation.x)*rate
+  hy+=((sit?gaze*.52:sin(t*1.4+i)*.042)-hy)*rate;head.rotation.y=hy
+  hx+=((sit?.126+(p.pitch||0)*.27:-(p.pitch||0)*.49)-hx)*rate;head.rotation.x=hx
   { // darbe yönünü karakterin kendi eksenine çevir
    const c=cos(root.rotation.y),s=sin(root.rotation.y),side=jx*c-jz*s,fore=jx*s+jz*c
    head.rotation.z=.032*sin(t*1.8+i)-side*.9;body.rotation.z=-side*.35;body.rotation.x=fore*.35;head.position.x=side*.12
@@ -87,11 +90,39 @@ export function friend(scene,i,deck){
    e.scale.y=1-.95*Math.max(0,cos(t*1.49+i))**230
    e.children[1].position.x=e.children[2].position.x=(sit?gaze*.027:0)
    e.children[2].position.x-=.021
-   legs[j].rotation.x=sit?-1.03:p.walk?sin(t*8+j*PI)*.62:0
-   arms[j].rotation.x=sit?-1.41+(p.hover>=0?.15*sin(t*6):0):p.walk?-sin(t*8+j*PI)*.65:-.17
+   legs[j].rotation.x=sit?-1.03:ry>.05?.5*(j?1:-1):p.walk?sin(t*(p.run?12:8)+j*PI)*(p.run?.95:.62):0
+   arms[j].rotation.x=sit?-1.41+(p.hover>=0?.15*sin(t*6):0):ry>.05?-2.2:p.walk?-sin(t*(p.run?12:8)+j*PI)*(p.run?1.1:.65):-.17
    if(p.holding&&j===1)arms[j].rotation.x=-1.9
    arms[j].rotation.z=t-handTime<1.8&&j===1?2.35+.4*sin(t*15):(j?1:-1)*.19
+   legs[j].rotation.z=0;legs[j].position.y=.353
   })
+  { // öpülünce sevinir
+   const q=t-joy,glad=q<3.2;grin.visible=glad
+   if(glad){eyes.forEach(e=>{e.scale.y=.28});if(!sit)body.position.y+=.05*Math.abs(sin(q*9));head.rotation.z+=.12*sin(q*9)}
+   const l=(t-lean)/.55;if(l>=0&&l<1){body.rotation.x+=.38*sin(l*PI);head.rotation.x-=.2*sin(l*PI)}
+  }
+  if(p.run&&p.walk)body.rotation.x+=.16
+  if((p.pose||0)!==pose){pose=p.pose||0;poseAt=t;mix=0}
+  mix=Math.min(1,mix+dt*4.5);rig.position.set(0,ry,0);rig.rotation.set(0,0,0);rig.scale.set(1,low,1)
+  if(pose)act(pose,t-poseAt,mix*mix*(3-2*mix),sit)
  }}
+ function act(k,q,m,sit){ // hareket çarkı
+  const [L,R]=arms,[l,r]=legs,to=(o,x,z)=>{o.rotation.x+=(x-o.rotation.x)*m;o.rotation.z+=(z-o.rotation.z)*m}
+  if(k===1)to(R,0,2.35+.4*sin(q*14))
+  if(k===2){const u=Math.min(1,q/1.1);to(R,-2.3+1.1*u,-.5*(1-u));if(q>.7)eyes[1].scale.y=.12;head.rotation.z-=.12*m}
+  if(k===3){to(L,-1.5,.75+.25*sin(q*9));to(R,-1.5,-.75-.25*sin(q*9));head.rotation.y+=.45*sin(q*9)*m}
+  if(k===4){const c=.38+.32*Math.abs(sin(q*10));to(L,-1.45,.75-c);to(R,-1.45,c-.75)}
+  if(k===5){head.rotation.x-=.3*m;body.position.y+=.035*Math.abs(sin(q*15));to(L,-.95,.55);to(R,-.95,-.55);eyes.forEach(e=>{e.scale.y=.2});grin.visible=true}
+  if(k===6){to(L,-.3,-1.95-.25*sin(q*8));to(R,-.3,1.95+.25*sin(q*8));if(!sit)body.position.y+=.05*Math.abs(sin(q*8))}
+  if(k===8){to(L,-1.15,.8);to(R,-1.25,-.8);head.rotation.x+=.1*m;head.rotation.z+=.06*sin(q*2)}
+  if(sit)return
+  if(k===7){const b=q*7.5;rig.position.x=.09*sin(b)*m;rig.rotation.y=.45*sin(b*.5)*m;body.position.y+=.06*Math.abs(sin(b))*m;body.rotation.z+=.17*sin(b)*m;to(L,-1.2-1.1*sin(b),-.6);to(R,-1.2+1.1*sin(b),.6);l.rotation.x=.45*sin(b)*m;r.rotation.x=-.45*sin(b)*m}
+  if(k===9){rig.rotation.z=(PI+.06*sin(q*2.2))*m;rig.position.y=ry+1.66*m+.35*sin(m*PI);to(L,0,-2.45);to(R,0,2.45);l.rotation.z=(-.16-.14*sin(q*2.6))*m;r.rotation.z=(.16+.14*sin(q*2.6))*m;head.rotation.x*=1-m}
+  if(k===10){rig.position.y=ry-.2*m+.012*sin(q*2);l.rotation.x=r.rotation.x=-1.42*m;l.rotation.z=.62*m;r.rotation.z=-.62*m;to(L,-.75,-.42);to(R,-.75,.42);eyes.forEach(e=>{e.scale.y=.15})}
+  if(k===11){body.rotation.x+=1.32*m;body.position.y=.2*m;body.position.z=-.42*m;to(L,-1.62,-.12);to(R,-1.62,.12);l.rotation.x=r.rotation.x=.3*m;l.position.y=r.position.y=.353+.03*m;head.rotation.x+=.35*m}
+  if(k===12){r.rotation.z=-.95*m;r.rotation.x=-.5*m;to(L,-1.35,.62);to(R,-1.35,-.62);rig.rotation.z=.045*sin(q*1.7)*m;eyes.forEach(e=>{e.scale.y=.15})}
+  if(k!==11)body.position.z=0
+ }
 }
+
 

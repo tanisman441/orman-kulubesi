@@ -24,12 +24,12 @@ export function glove(scene,i){
  egg(o,c,-.12,.01,0,.075,.032,.035).rotation.z=-.5;cyl(o,'#fff0c3',0,-.15,0,.075,.07)
  o.traverse(m=>{m.castShadow=false});o.visible=false;return o
 }
-export function stars(scene){
- const pool=[],m=new T.MeshBasicMaterial({color:0xffdf5a,toneMapped:false,side:T.DoubleSide}),s=new T.Shape()
- for(let j=0;j<10;j++){const r=j%2?.4:1,a=j*PI/5;s[j?'lineTo':'moveTo'](r*sin(a),r*cos(a))}
+export function stars(scene,heart=false){
+ const pool=[],m=new T.MeshBasicMaterial({color:heart?0xff4f7d:0xffdf5a,toneMapped:false,side:T.DoubleSide}),s=new T.Shape()
+ if(heart){s.moveTo(0,-1);s.bezierCurveTo(-1.6,.1,-.9,1.2,0,.5);s.bezierCurveTo(.9,1.2,1.6,.1,0,-1)}else for(let j=0;j<10;j++){const r=j%2?.4:1,a=j*PI/5;s[j?'lineTo':'moveTo'](r*sin(a),r*cos(a))}
  const g=new T.ShapeGeometry(s)
  for(let j=0;j<28;j++){const q=new T.Mesh(g,m);q.visible=false;scene.add(q);pool.push({q,v:new T.Vector3(),life:0})}
  let n=0
- return {burst(p,count=9){for(let j=0;j<count;j++){const o=pool[n++%pool.length],a=j/count*2*PI;o.q.position.copy(p);o.v.set(cos(a)*1.5,.9+Math.random()*1.4,sin(a)*1.5);o.life=.65;o.q.visible=true}},
- update(dt,camera){for(const o of pool)if(o.life>0){o.life-=dt;o.v.y-=4.5*dt;o.q.position.addScaledVector(o.v,dt);o.q.quaternion.copy(camera.quaternion);o.q.rotateZ(o.life*9);o.q.scale.setScalar(.062*Math.max(0,o.life)/.65+.001);o.q.visible=o.life>0}}}
+ return {burst(p,count=9){for(let j=0;j<count;j++){const o=pool[n++%pool.length],a=j/count*2*PI;o.q.position.copy(p);o.v.set(cos(a)*1.5,.9+Math.random()*1.4,sin(a)*1.5);if(heart)o.v.set(cos(a)*.6,.9+Math.random()*.6,sin(a)*.6);o.life=heart?1.1:.65;o.q.visible=true}},
+ update(dt,camera){for(const o of pool)if(o.life>0){o.life-=dt;o.v.y-=(heart?.2:4.5)*dt;o.q.position.addScaledVector(o.v,dt);o.q.quaternion.copy(camera.quaternion);o.q.rotateZ(heart?.3*sin(o.life*9):o.life*9);o.q.scale.setScalar((heart?.075:.062)*Math.min(1,Math.max(0,o.life)/.65)+.001);o.q.visible=o.life>0}}}
 }
