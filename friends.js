@@ -46,9 +46,15 @@ export function friend(scene,i,deck){
  box(badge,'#925527',0,0,0,.265,.322,.024,.011)
  let pic=plane(badge,deck.fronts[0],0,0,.013,.251,.306)
  box(badge,'#c88d46',0,.158,.02,.085,.036,.038,.005)
+ // tokat: yüz yavaşça morarır, göz altı şişer, çok yiyince yara bandı çıkar
+ const base=new T.Color(skin),purple=new T.Color('#7d35b8'),bruise=new T.MeshStandardMaterial({color:'#54246f',roughness:.9,transparent:true,opacity:0,depthWrite:false})
+ const marks=[-1,1].map(d=>egg(face,bruise,d*.15,-.045,.352,.15,.15,.07,20)),lump=egg(head,bruise.clone(),.2,.33,.17,.1,.1,.1,18)
+ lump.material.transparent=false;lump.material.depthWrite=true;lump.material.opacity=1;lump.material.color.set('#b0509a')
+ const band=group(face,-.24,-.16,.36,-.5);box(band,'#f3cf9f',0,0,0,.15,.05,.012,.005).rotation.z=.6;box(band,'#f3cf9f',0,0,.003,.15,.05,.012,.005).rotation.z=-.6
+ marks.forEach(m=>{m.castShadow=false});let sore=0,jx=0,jz=0,vx=0,vz=0
  let tag,oldName,lastWave,handTime=-5
  batch(hat)
- return {root,head,badge,update(p,t,dt,instant=false){
+ return {root,head,badge,arms,punch(dx,dz,f=1){vx+=dx*11*f;vz+=dz*11*f},update(p,t,dt,instant=false){
   if(!p){root.visible=false;return}
   root.visible=true
   if(p.name!==oldName){
@@ -57,6 +63,11 @@ export function friend(scene,i,deck){
   }
   if(p.emote&&lastWave!==p.emote){handTime=t;lastWave=p.emote}
   const sit=p.sit,rate=instant?1:1-Math.exp(-12*dt),x=sit?sin(angles[i])*1.965:p.x,z=sit?cos(angles[i])*1.965:p.z
+  sore+=((p.hurt||0)/100-sore)*(instant?1:1-Math.exp(-2.2*dt))
+  fabric.color.copy(base).lerp(purple,sore*.9);bruise.opacity=Math.min(.8,sore*1.15);marks.forEach(m=>m.visible=sore>.04)
+  marks[1].scale.setScalar(.12+.06*sore);marks[1].scale.z=.07+.05*sore
+  lump.visible=sore>.3;lump.scale.setScalar(.03+.1*Math.min(1,sore));band.visible=sore>.6
+  vx+=(-jx*130-vx*9)*dt;vz+=(-jz*130-vz*9)*dt;jx+=vx*dt;jz+=vz*dt
   root.position.x+=(x-root.position.x)*rate;root.position.z+=(z-root.position.z)*rate
   let a=(sit?angles[i]:p.yaw)+PI-root.rotation.y;root.rotation.y+=Math.atan2(sin(a),cos(a))*rate
   tag.position.y=sit?2.24:2;tag.visible=!sit||p.secret==null
@@ -65,7 +76,11 @@ export function friend(scene,i,deck){
   const gaze=Math.max(-1,Math.min(1,p.yaw))
   head.rotation.y+=((sit?gaze*.52:sin(t*1.4+i)*.042)-head.rotation.y)*rate
   head.rotation.x+=((sit?.126+(p.pitch||0)*.27:-(p.pitch||0)*.49)-head.rotation.x)*rate
-  head.rotation.z=.032*sin(t*1.8+i);badge.visible=p.secret!=null
+  { // darbe yönünü karakterin kendi eksenine çevir
+   const c=cos(root.rotation.y),s=sin(root.rotation.y),side=jx*c-jz*s,fore=jx*s+jz*c
+   head.rotation.z=.032*sin(t*1.8+i)-side*.9;body.rotation.z=-side*.35;body.rotation.x=fore*.35;head.position.x=side*.12
+  }
+  badge.visible=p.secret!=null
   pic.material=deck.fronts[p.secret??0]
   shade.visible=!sit
   eyes.forEach((e,j)=>{
@@ -74,6 +89,7 @@ export function friend(scene,i,deck){
    e.children[2].position.x-=.021
    legs[j].rotation.x=sit?-1.03:p.walk?sin(t*8+j*PI)*.62:0
    arms[j].rotation.x=sit?-1.41+(p.hover>=0?.15*sin(t*6):0):p.walk?-sin(t*8+j*PI)*.65:-.17
+   if(p.holding&&j===1)arms[j].rotation.x=-1.9
    arms[j].rotation.z=t-handTime<1.8&&j===1?2.35+.4*sin(t*15):(j?1:-1)*.19
   })
  }}

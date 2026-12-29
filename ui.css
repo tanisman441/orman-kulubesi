@@ -61,3 +61,15 @@ h2{font:bold 1.48em Georgia;text-align:center;margin:.05em 1.21em .83em}
  #chat{padding:.54em}#hint{bottom:15%}
  #message{top:14%}footer{bottom:2.7%}
 }
+#sore{position:absolute;inset:0;pointer-events:none;opacity:0;background:radial-gradient(ellipse at center,transparent 42%,#7a35a677 78%,#4d1a75d9)}
+#cross{display:none;position:absolute;left:50%;top:50%;width:9px;height:9px;margin:-4.5px;border-radius:50%;background:#fff8df;box-shadow:0 0 0 2px #3a1c0c9c;pointer-events:none;z-index:2;transition:transform .12s}
+.locked #cross{display:block}.locked.aim #cross{transform:scale(1.7);background:#ffc34d}
+kbd{font:inherit;font-size:.72em;min-width:1.5em;padding:.12em .3em;border-radius:.4em;background:#3820122e}
+@media(pointer:coarse){kbd{display:none}}
+#modebar{display:flex;justify-self:center;gap:.25em;pointer-events:auto;background:#271b28d9;border:1.5px solid #f9ce83b0;border-radius:3em;padding:.28em;margin-top:.3em;text-shadow:none}
+#modebar button{color:#ffefce;background:transparent;box-shadow:none;border:0;min-height:2.1em;font-size:.9em}
+#modebar button.selected{color:#34202b;background:linear-gradient(#fff1b3,#ffb846)}
+#modebar button:disabled{opacity:.95;filter:none}
+#lens{position:absolute;top:38%;left:3%;width:min(18%,27vh);pointer-events:none;z-index:1;filter:drop-shadow(0 .5em .6em #0b0318ae)}
+#lens.right{left:auto;right:3%}#lens img{display:block;width:100%;border-radius:5%}
+@media not all and (pointer:coarse){#slap{display:none}}

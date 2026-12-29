@@ -1,14 +1,15 @@
 import {world} from './world.js'
-import {roomState,enter,apply,moving,active,view,animals,colors,qs,answer,ids,clean} from './rules.js'
+import {roomState,enter,apply,moving,active,view,namesFor,questionsFor,colors,answer,ids,clean} from './rules.js'
 import {icon} from './icons.js'
 import {link,closeRoom} from './baglanti.js'
+import {play,tidy,upgrade} from './saka.js'
 const $=id=>document.getElementById(id)
 const esc=v=>String(v??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
 const file=location.protocol==='file:'||document.documentElement.dataset.offline==='yes',touch=matchMedia('(pointer:coarse)').matches
 const stored=(k,d='')=>{try{return localStorage.getItem(k)||d}catch{return d}}
 let name=stored('orman-name','Fındıkçı'),s,local,online,ws,code=file?'':new URLSearchParams(location.search).get('oda')||'',url='',token='',live=false,manual=false
 let guessing=false,modal='',toastTimer,botTimer,foldTimer,audio=true,ac,joinPending=!!code,stage
-let botMoves=[]
+let preferred='animals'
 function sound(f=350,down=false){
  if(!audio)return
  try{
@@ -20,19 +21,34 @@ function sound(f=350,down=false){
  }catch{}
 }
 function notify(t,ms=2750){clearTimeout(toastTimer);$('message').textContent=t;toastTimer=setTimeout(()=>$('message').textContent='',ms)}
-function close(){modal='';$('panel').hidden=true}
+function noise(type){ // tokat şaklaması, savurma, eşya alma
+ if(!audio)return
+ try{
+  ac??=new AudioContext();if(ac.state==='suspended')ac.resume()
+  if(type==='pop'){sound(520);return}
+  const t=ac.currentTime,long=type==='slap'?.16:.2,b=ac.createBuffer(1,ac.sampleRate*long,ac.sampleRate),d=b.getChannelData(0)
+  for(let i=0;i<d.length;i++){const q=i/d.length;d[i]=(Math.random()*2-1)*(type==='slap'?(1-q)**5:Math.sin(q*Math.PI)**2)}
+  const n=ac.createBufferSource(),f=ac.createBiquadFilter(),v=ac.createGain();n.buffer=b;f.type='bandpass';f.Q.value=.7;f.frequency.value=type==='slap'?1500:650;v.gain.value=type==='slap'?.75:.14
+  n.connect(f).connect(v).connect(ac.destination);n.start(t)
+ }catch{}
+}
+let relock=false
+function close(){modal='';$('panel').hidden=true;if(relock){relock=false;stage?.lock()}}
 function panel(id,heading,html,lock=false){
+ if(stage?.unlock())relock=true
  modal=id;$('panel').hidden=false;$('topic').textContent=heading;$('content').innerHTML=html;$('sheet').scrollTop=0;$('exit').hidden=lock
 }
 $('exit').onclick=close
 $('panel').onclick=e=>{if(e.target===$('panel')&&!$('exit').hidden)close()}
 function action(target,label,handler,style='',symbol='',disabled=false){
- const b=document.createElement('button');b.innerHTML=(symbol?icon(symbol):'')+esc(label);b.className=style;b.onclick=handler;b.disabled=disabled;$(target).append(b);return b
+ const b=document.createElement('button');b.innerHTML=(symbol?icon(symbol):'')+esc(label);b.className=style;b.onclick=handler;b.disabled=disabled;$(target).append(b);if(!touch&&['actions','extras','answers'].includes(target)){const k=document.createElement('kbd');k.textContent=target==='extras'?4:$(target).children.length;b.append(k)};return b
 }
-function showFace(i){return '<img alt="'+animals[i]+'" src="'+stage.deck.images[i].image.toDataURL()+'"><p>'+animals[i]+'</p>'}
+function showFace(i){return '<img alt="'+stage.deck.names[i]+'" src="'+stage.deck.images[i].image.toDataURL()+'"><p>'+stage.deck.names[i]+'</p>'}
 function draw(){
  const i=s.you,me=s.people[i],list=active(s),host=s.host===i,alone=list.length===1,turn=s.turn===i&&!s.pending,other=s.people[s.turn],lobby=s.phase==='lobby'
  if(!turn||lobby||s.phase==='done')guessing=false
+ $('modebar').hidden=!lobby
+ for(const k of ['animals','heroes']){$(k).disabled=!host;$(k).classList.toggle('selected',(s.mode||'animals')===k)}
  $('club').innerHTML=icon('paw')+(lobby?list.length+' / 4':s.round+'. Tur  ·  '+me.score+' puan')
  $('invite').innerHTML=icon('user')+'Davet et'
  $('chat').innerHTML=icon('chat')+'<span>Sohbet</span>'
@@ -41,7 +57,7 @@ function draw(){
  if(lobby){
   $('title').textContent='Orman Kulübesi'
   $('status').textContent=alone?(file?'Tek kişilik oyun':live?'Lobin açık':'Bağlanıyor…'):list.filter(k=>s.people[k].sit).length+' / '+list.length+' kişi masada'
-  if(!me.sit)$('hint').textContent=touch?'Sol çubukla yürü • Sürükleyerek etrafa bak':'W A S D ile yürü  ·  Sürükleyerek etrafa bak  ·  E ile otur'
+  if(!me.sit)$('hint').textContent=touch?'Sol çubukla yürü • Sürükleyerek etrafa bak':'Tıkla, fareyle bak  ·  WASD yürü  ·  R otur  ·  E tokat'
   if(!me.sit||!alone)action('actions',me.sit?'Kalk':'Masaya otur',seat,me.sit?'':'gold','home')
   if(alone)action('actions','Botla oyna',solo,'teal','play')
   else if(host&&me.sit)action('actions','Oyunu başlat',()=>send('start'),'gold','play')
@@ -50,7 +66,7 @@ function draw(){
   if(['reply','guess','ask','result'].includes(modal))close()
  }else if(s.phase==='play'){
   const answering=s.pending?.to===i
-  $('title').textContent=guessing?'Hangi hayvansın?':s.pending?(answering?'Sana bir soru var':s.people[s.pending.to].name+' yanıtlıyor'):turn?'Sıra sende':other.name+' düşünüyor'
+  $('title').textContent=guessing?(s.mode==='heroes'?'Hangi kahramansın?':'Hangi hayvansın?'):s.pending?(answering?'Sana bir soru var':s.people[s.pending.to].name+' yanıtlıyor'):turn?'Sıra sende':other.name+' düşünüyor'
   let recent=s.history.at(-1)
   let status=guessing?'Tahmin etmek için bir karta dokun':s.pending?s.pending.text:recent?recent.text+' '+(recent.reply||''):turn?'Soru sor veya tahmin et':'Kartlarına dokunarak ele'
   $('status').textContent=status.length>56?status.slice(0,55)+'…':status
@@ -66,6 +82,7 @@ function draw(){
  }
 }
 function receive(g,force=false){
+ preferred=g.mode||'animals'
  const old=s;s=g
  const i=s.you
  if(old&&!force){
@@ -103,6 +120,14 @@ function send(type,data={}){
  else notify('Bağlantı yeniden kuruluyor…')
 }
 function seat(){if(s.phase==='lobby'){sound();send('sit')}}
+function act(type,data){ // tokat, eşya alma ve fırlatma
+ if(local){upgrade(local);play(local,0,{type,...data},effect)}else if(live)transmit({type,...data})
+}
+function effect(a){
+ for(const g of [s,local,online])if(g&&(g===s||(local?g===local:g===online))){g.items=a.items;g.people.forEach((p,i)=>{if(p)p.hurt=a.hurt[i]})}
+ stage.fx(a)
+}
+setInterval(()=>{if(local)tidy(local,effect)},1000)
 function motion(a){
  if(local)moving(local,0,a)
  else if(live)transmit(a)
@@ -110,10 +135,10 @@ function motion(a){
 function home(){
  clearTimeout(botTimer);clearTimeout(foldTimer);close();guessing=false
  if(online){local=null;receive(online,true)}
- else{local=roomState();enter(local,name);receive(view(local,0),true)}
+ else{local=roomState(preferred);enter(local,name);receive(view(local,0),true)}
 }
 function solo(){
- clearTimeout(botTimer);clearTimeout(foldTimer);local=roomState();enter(local,name);enter(local,'Fındık',true)
+ clearTimeout(botTimer);clearTimeout(foldTimer);local=roomState(preferred);enter(local,name);enter(local,'Fındık',true)
  apply(local,0,{type:'sit'});apply(local,0,{type:'start'})
  local.people[0].score=0;close();sound();receive(view(local,0))
 }
@@ -124,11 +149,12 @@ function bot(){
  const wait=(ms,fn)=>{botTimer=setTimeout(()=>{if(local===current&&local.phase==='play')fn()},ms)}
  const run=(type,a={})=>{apply(local,1,{type,step:local.step,...a});receive(view(local,0))}
  if(local.pending?.to===1){
-  wait(960,()=>{run('reply',{text:answer(local.pending.q,local.people[0].secret)});bot()})
+  wait(960,()=>{run('reply',{text:answer(local.pending.q,local.people[0].secret,local)});bot()})
  }else if(local.turn===1&&!local.pending){
+  const qs=questionsFor(local)
   let pool=ids.slice()
   for(const h of local.history.filter(h=>h.i===1)){
-   if(h.q!=null&&h.reply!=='Bilmiyorum')pool=pool.filter(id=>answer(h.q,id)===h.reply)
+   if(h.q!=null&&h.reply!=='Bilmiyorum')pool=pool.filter(id=>answer(h.q,id,local)===h.reply)
    if(h.guess!=null)pool=pool.filter(id=>id!==h.guess)
   }
   if(!pool.length)pool=ids.filter(id=>!local.history.some(h=>h.i===1&&h.guess===id))
@@ -157,6 +183,7 @@ function pick(id){
 }
 function ask(){
  guessing=false;draw()
+ const qs=questionsFor(s)
  const used=new Set(s.history.filter(h=>h.i===s.you).map(h=>h.q))
  panel('ask','Bir soru sor',(local?'<p>Fındık için bir soru seç.</p>':'<form class="flex" id="custom"><input maxlength="115" required id="q" placeholder="Kendi sorunu yaz…" autocomplete="off"><button class="teal">Sor</button></form>')+'<div id="qs" class="list"></div>')
  for(let [id,q] of qs.entries())action('qs',q[0]+(used.has(id)?' ✓':''),()=>{close();send('ask',{id})})
@@ -178,6 +205,7 @@ function saveName(v){
  name=clean(v)||'Misafir';try{localStorage.setItem('orman-name',name)}catch{}
 }
 function players(){
+ const animals=namesFor(s)
  panel('players','Kulübedekiler',active(s).map(i=>{
   let p=s.people[i]
   return '<div class="row"><span><i style="background:'+colors[i]+'"></i>'+esc(p.name)+(s.you===i?' (sen)':'')+'</span><small>'+(!p.online?'Bağlantı yok':s.phase==='lobby'?(p.sit?'Masada':'Geziyor'):animals[p.secret]?animals[p.secret]+' · '+p.score+' puan':p.score+' puan')+'</small></div>'
@@ -223,6 +251,7 @@ function connect(){
  ws.onmessage=e=>{
   let a=JSON.parse(e.data)
   if(a.type==='ping')return
+  if(a.type==='fx'){if(!local&&online)effect(a);return}
   if(a.type==='gone'){manual=true;ws.close();panel('error','Kulübe kapandı','<p>Davet eden kişi odadan ayrıldı.</p>',true);action('content','Yeni lobi aç',()=>location.replace(location.pathname));return}
   if(a.type==='error'){
    if(!live){
@@ -257,24 +286,29 @@ function connect(){
 }
 function bind(){
  $('club').onclick=players;$('invite').onclick=invitation;$('chat').onclick=chat
+ for(const k of ['animals','heroes'])$(k).onclick=()=>send('mode',{mode:k})
+ $('slap').onclick=()=>stage.slap()
  $('wave').onclick=()=>send('wave');$('sound').onclick=()=>{audio=!audio;sound();draw()}
  $('screen').onclick=async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen()}catch{notify('Tam ekran için F11 tuşunu kullan.')}}
  $('book').onclick=()=>panel('book','Tur geçmişi','<div class="list">'+(s.history.slice().reverse().map(h=>'<div><small>'+esc(s.people[h.i]?.name)+'</small><br>'+esc(h.text)+' <b>'+esc(h.reply||'')+'</b></div>').join('')||'<p>Henüz hamle yok.</p>')+'</div>')
  $('help').onclick=()=>{
-  panel('help','Ben Kimim?','<div class="list"><div><b>Lobide</b> WASD veya sol çubukla yürü. Etrafına bakmak için sürükle. E ile veya masaya dokunarak otur.</div><div><b>Davet et</b> ile bağlantıyı paylaş. İsim değiştirmek için sol üstteki patiye dokun. Herkes oturunca oda sahibi başlatır.</div><div><b>Alnındaki hayvanı bul.</b> Başkalarının kartlarını görürsün. Masayı sürükleyerek yanlara bakabilirsin.</div><div>Bir soru sor. Sıradaki oyuncu sana cevap verir ve sıra ona geçer. Kartları dokunarak kapat veya tekrar aç.</div><div><b>Pas</b> ile sıranı ver. Tahmin etmek için Tahmin et düğmesine ve bir karta dokun. Yanlış tahmin sıranı bitirir. İki tur kazanan maçı alır.</div><div>T ile sohbet et, F ile el salla. Geçmiş için kitap simgesini kullan.</div></div>')
+  panel('help','Ben Kimim?','<div class="list"><div><b>Bak</b> Ekrana bir kez tıkla, sonra fareyi oynatman yeter. Esc fareyi geri verir. Telefonda sürükle.</div><div><b>Yürü</b> WASD veya sol çubuk. R ile otur, kalk.</div><div><b>E ile tokat</b> at, uyuyanı dürt. Üst üste yedikçe yüzü yavaşça morarır, sonra kendiliğinden geçer.</div><div><b>Fırlat</b> Masadaki veya yerdeki eşyaya tıkla, al. Bir daha tıkla, baktığın yere fırlat.</div><div><b>Düğmeler</b> 1, 2, 3 ve 4 tuşlarıyla da çalışır.</div><div><b>Davet et</b> ile bağlantıyı paylaş. İsim değiştirmek için sol üstteki patiye dokun. Herkes oturunca oda sahibi başlatır.</div><div><b>Alnındaki kartı bul.</b> Desteyi lobide oda sahibi seçer: Hayvanlar ya da Süper Kahraman. Başkalarının kartlarını görürsün. Masayı sürükleyerek yanlara bakabilirsin.</div><div>Bir soru sor. Sıradaki oyuncu sana cevap verir ve sıra ona geçer. Kartları dokunarak kapat veya tekrar aç.</div><div><b>Pas</b> ile sıranı ver. Tahmin etmek için Tahmin et düğmesine ve bir karta dokun. Yanlış tahmin sıranı bitirir. İki tur kazanan maçı alır.</div><div>T ile sohbet et, F ile el salla. Geçmiş için kitap simgesini kullan.</div></div>')
   action('content','Anladım',close,'teal')
  }
  window.addEventListener('keydown',e=>{
   if(e.repeat)return
-  if(!$('panel').hidden){if(e.code==='Escape'&&!$('exit').hidden)close();return}
-  if(e.code==='KeyE')seat()
+  const digit=/^(?:Digit|Numpad)([1-4])$/.exec(e.code)?.[1]
+  if(!$('panel').hidden){if(digit&&modal==='reply')$('answers').children[digit-1]?.click();if(e.code==='Escape'&&!$('exit').hidden)close();return}
+  if(digit)(digit==='4'?$('extras').children[0]:$('actions').children[digit-1])?.click()
+  if(e.code==='KeyE')stage.slap()
+  if(e.code==='KeyR')seat()
   if(e.code==='KeyF')send('wave')
   if(e.code==='KeyT'){e.preventDefault();chat()}
   if(e.code==='Escape'&&guessing){guessing=false;draw()}
  })
 }
 try{
- stage=world({state:()=>s,send:motion,pick,seat})
+ stage=world({state:()=>s,send:motion,pick,seat,act,sound:noise})
  bind();home()
  if(!file){
   try{token=sessionStorage.getItem('orman-'+code)||''}catch{}

@@ -2,9 +2,11 @@ import {T,sin,cos,PI} from './art.js'
 import {room} from './room.js'
 import {table,board,makeDeck} from './deck.js'
 import {friend} from './friends.js'
-import {angles,clear,animals,ids} from './rules.js'
+import {angles,clear,ids} from './rules.js'
+import {props,glove,stars} from './seyler.js'
+import {kinds,size} from './saka.js'
 const $=id=>document.getElementById(id)
-export function world({state,send,pick,seat}){
+export function world({state,send,pick,seat,act,sound}){
  const canvas=$('world'),scene=new T.Scene(),camera=new T.PerspectiveCamera(61,1,.03,54)
  const renderer=new T.WebGLRenderer({canvas,antialias:true,powerPreference:'high-performance'})
  renderer.setPixelRatio(Math.min(1.65,devicePixelRatio))
@@ -21,6 +23,63 @@ export function world({state,send,pick,seat}){
  }
  const target=new T.Mesh(new T.CylinderGeometry(1.84,1.85,1.12,32),dummy);target.position.y=.57;target.updateMatrixWorld()
  let w,h,portrait,aspect,x=1.62,z=4.76,yaw=.3,pitch=-.135,walk=false,hover=-1,focus=0,just=true,aimX=0,aimY=0,camYaw=.30,camPitch=-.135,turn=0
+ const things=props(scene),gloves=[0,1,2,3].map(i=>glove(scene,i)),star=stars(scene),flying=new Map(),slaps=[],later=[],v1=new T.Vector3(),v2=new T.Vector3(),ghost={hurt:0}
+ let seatPitch=-.226,aimItem=-1,shake=0,flash=0,now=0,shown=-1,free=false,px=null,edge=0
+ const locked=()=>document.pointerLockElement===canvas
+ const mine=()=>(state()?.items||[]).findIndex(o=>o.by===state().you)
+ function lock(){ // fare kilidi olmayan yerlerde (gömülü pencere) bakış imleci izler
+  if(matchMedia('(pointer:coarse)').matches||locked())return
+  const no=e=>{if(e?.name==='WrongDocumentError'||e?.name==='NotSupportedError')free=true}
+  try{const q=canvas.requestPointerLock();if(q?.catch)q.catch(no);else if(!canvas.requestPointerLock)free=true}catch(e){no(e)}
+ }
+ function unlock(){if(!locked())return false;document.exitPointerLock();return true}
+ document.addEventListener('pointerlockchange',()=>{$('app').classList.toggle('locked',locked());hover=aimItem=-1;$('hover').textContent='';drag=null})
+ function look(dx,dy,k=1){
+  if(portrait)[dx,dy]=[dy,-dx]
+  if(state().people[state().you].sit){turn=Math.max(-1.3,Math.min(1.3,turn-dx*k));seatPitch=Math.max(-.95,Math.min(.6,seatPitch-dy*k))}
+  else{yaw-=dx*k;pitch=Math.max(-1.2,Math.min(1.1,pitch-dy*k))}
+ }
+ document.addEventListener('mousemove',e=>{if(locked()&&state()&&Math.abs(e.movementX)<400&&Math.abs(e.movementY)<400)look(e.movementX,e.movementY,.0021)})
+ function findItem(){ // ışına en yakın, elin yetiştiği eşya
+  const g=state(),me=g.people[g.you];let best=-1,far=1e9
+  ;(g.items||[]).forEach((o,k)=>{
+   if(o.by>=0||flying.has(k))return
+   v1.set(o.x,o.y,o.z);const d=v1.distanceTo(camera.position),r=size(k)+.035
+   if(Math.hypot(o.x-camera.position.x,o.z-camera.position.z)>(me.sit?4.1:2.5)||ray.ray.distanceSqToPoint(v1)>r*r)return
+   if(d<far){far=d;best=k}
+  });return best
+ }
+ function toss(){const d=ray.ray.direction;act('throw',{d:[d.x,d.y,d.z].map(v=>+v.toFixed(3))})}
+ function slap(){ // bakılan kişiye; yakında kimse yoksa boşa sallar
+  const g=state();if(!g)return;const me=g.people[g.you];let best=-1,top=me.sit?.72:.55
+  camera.getWorldDirection(v2)
+  buddies.forEach((b,i)=>{
+   if(i===g.you||!b.root.visible)return
+   b.head.getWorldPosition(v1);const d=v1.distanceTo(camera.position);if(!me.sit&&d>2.7)return
+   const c=v1.sub(camera.position).normalize().dot(v2);if(c>top){top=c;best=i}
+  })
+  if(best>=0&&!g.people[best]){ghost.hurt=Math.min(100,ghost.hurt+9);fx({kind:'slap',from:g.you,to:best});return}
+  if(best>=0)act('slap',{id:best})
+  else{slaps.push({from:g.you,to:-1,t:now,done:true});sound('miss')}
+ }
+ function hit(to,from,f){ // darbe anı
+  const g=state(),b=buddies[to];if(!g)return
+  if(to===g.you){
+   shake=Math.min(1.4,shake+f);flash=1;sound('slap')
+   const me=g.people[to],o=buddies[from]
+   if(!me.sit&&o){const dx=x-o.root.position.x,dz=z-o.root.position.z,l=Math.hypot(dx,dz)||1;for(let n=0;n<6;n++){const nx=x+dx/l*.06*f,nz=z+dz/l*.06*f;if(clear(nx,nz)){x=nx;z=nz}}}
+   return
+  }
+  b.head.getWorldPosition(v1);const s=from===g.you?camera.position:buddies[from]?.root.position||camera.position
+  let dx=v1.x-s.x,dz=v1.z-s.z,l=Math.hypot(dx,dz)||1;dx/=l;dz/=l
+  if(f>=1)[dx,dz]=[dx*.35-dz,dz*.35+dx]
+  b.punch(dx,dz,f);star.burst(v1.clone(),f>=1?9:7);sound('slap')
+ }
+ function fx(a){
+  if(a.kind==='slap'){slaps.push({from:a.from,to:a.to,t:now,done:false})}
+  if(a.kind==='grab')sound('pop')
+  if(a.kind==='throw'){flying.set(a.id,{path:a.path,t:now});sound('miss');if(a.hits.length)later.push({t:now+a.hits[1],go:()=>hit(a.hits[0],a.from,.7)})}
+ }
  let drag,joy,joyX=0,joyY=0,lx,ly,last=0,stamp=0,prev='',viewID=-1,oldSit=false
  const camTarget=new T.Vector3(),camPos=new T.Vector3(x,1.74,z)
  camera.rotation.order='YXZ'
@@ -45,19 +104,35 @@ export function world({state,send,pick,seat}){
   return ray.intersectObjects(hitboxes,false)[0]?.object.userData.id??-1
  }
  function cursor(e){
+  if(locked())return
   hover=rayAt(e)
   canvas.style.cursor=hover===-1?'grab':'pointer'
-  $('hover').textContent=hover>=0?animals[hover]:''
+  $('hover').textContent=hover>=0?deck.names[hover]:''
  }
  canvas.oncontextmenu=e=>e.preventDefault()
  canvas.onpointerdown=e=>{
   if(drag||!state())return
+  if(e.pointerType==='mouse'){
+   if(!locked()&&!free){if(e.button===0)lock();return}
+   if(e.button!==0)return
+   if(free){cursor(e);aimItem=findItem()}
+   if(mine()>=0)toss();else if(aimItem>=0)act('grab',{id:aimItem});else if(hover>=0)pick(hover);else if(free&&hover===-2)seat()
+   return
+  }
   canvas.setPointerCapture(e.pointerId);const [u,v]=point(e)
   drag={id:e.pointerId,u,v,lastX:u,lastY:v,moved:false,hit:rayAt(e),right:e.button===2}
  }
  canvas.onpointermove=e=>{
-  if(!state())return
-  if(!drag){cursor(e);return}
+  if(!state()||locked())return
+  if(!drag){
+   cursor(e)
+   if(free&&e.pointerType==='mouse'){
+    if(px&&!state().people[state().you].sit){const k=Math.hypot(e.clientX-px[0],e.clientY-px[1]);if(k<300)look(e.clientX-px[0],e.clientY-px[1],.0034)}
+    px=[e.clientX,e.clientY];edge=Math.abs(aimX)>.8?Math.sign(aimX):0
+    if(state().people[state().you].sit){turn=-aimX*1.15;seatPitch=-.226-aimY*.42}
+   }
+   return
+  }
   if(drag.id!==e.pointerId)return
   const [u,v]=point(e),dx=u-drag.lastX,dy=v-drag.lastY
   if(Math.hypot(u-drag.u,v-drag.v)>5)drag.moved=true
@@ -65,7 +140,7 @@ export function world({state,send,pick,seat}){
   if(drag.moved){
    if(!s.people[s.you].sit){
     yaw-=dx*.005;pitch=Math.max(-1,Math.min(1,pitch-dy*.004))
-   }else turn=Math.max(-1.05,Math.min(1.05,turn-dx*.004))
+   }else{turn=Math.max(-1.3,Math.min(1.3,turn-dx*.004));seatPitch=Math.max(-.95,Math.min(.6,seatPitch-dy*.003))}
    hover=-1;$('hover').textContent=''
   }
   drag.lastX=u;drag.lastY=v
@@ -74,13 +149,15 @@ export function world({state,send,pick,seat}){
   if(drag?.id!==e.pointerId)return
   const g=state()
   if(!drag.right&&!drag.moved&&g){
-   if(drag.hit>=0&&g.phase==='play')pick(drag.hit)
+   rayAt(e);const k=findItem()
+   if(mine()>=0)toss();else if(k>=0)act('grab',{id:k})
+   else if(drag.hit>=0&&g.phase==='play')pick(drag.hit)
    else if(drag.hit===-2)seat()
   }
-  drag=null;turn=0;if(e.pointerType==='touch'){hover=-1;$('hover').textContent=''}
+  drag=null;if(e.pointerType==='touch'){hover=-1;$('hover').textContent=''}
  }
- canvas.onpointercancel=()=>{drag=null;turn=0}
- canvas.onpointerleave=()=>{hover=-1;$('hover').textContent=''}
+ canvas.onpointercancel=()=>{drag=null}
+ canvas.onpointerleave=()=>{if(locked())return;edge=0;px=null;hover=-1;$('hover').textContent=''}
  const joypad=$('joystick')
  function joystick(e){
   if(joy!==e.pointerId)return
@@ -95,9 +172,10 @@ export function world({state,send,pick,seat}){
  joypad.onpointerup=joypad.onpointercancel=()=>{joy=null;joyX=joyY=0;$('knob').style.transform=''}
  window.addEventListener('keydown',e=>{if($('panel').hidden)keys.add(e.code)})
  window.addEventListener('keyup',e=>keys.delete(e.code))
- window.addEventListener('blur',()=>{keys.clear();drag=null;turn=0;joypad.onpointerup()})
+ window.addEventListener('blur',()=>{keys.clear();drag=null;joypad.onpointerup()})
  function sync(g,force=false){
   const i=g.you,p=g.people[i]
+  deck.select(g.mode)
   if(i!==viewID||force){
    x=p.x;z=p.z;yaw=Math.atan2(x,z);pitch=-.135;camYaw=yaw;camPos.set(x,1.74,z)
    viewID=i;just=true
@@ -106,7 +184,7 @@ export function world({state,send,pick,seat}){
     m.rotation.y=angles[i];m.updateMatrixWorld()
    }
   }
-  if(p.sit!==oldSit){turn=0;hover=-1;$('hover').textContent='';oldSit=p.sit;drag=null}
+  if(p.sit!==oldSit){turn=0;seatPitch=-.226;hover=-1;$('hover').textContent='';oldSit=p.sit;drag=null}
   $('joystick').classList.toggle('active',!p.sit)
   seats.forEach((b,k)=>{
    b.visible(!!g.people[k]?.sit&&g.phase!=='lobby',k===i)
@@ -120,7 +198,24 @@ export function world({state,send,pick,seat}){
   if(!g||document.hidden)return
   const t=ms*.001,dt=Math.min(.048,t-last||.016),e=1-Math.exp(-dt*8.3);last=t
   const me=g.people[g.you],a=angles[g.you],sit=me.sit,modal=!$('panel').hidden
-  walk=false
+  walk=false;now=t
+  if(locked()){
+   pointer.set(0,0);ray.setFromCamera(pointer,camera)
+   aimItem=mine()>=0||modal?-1:findItem();hover=g.phase==='play'&&sit&&aimItem<0&&mine()<0?ray.intersectObjects(hitboxes,false)[0]?.object.userData.id??-1:-1
+   aimX=Math.max(-1,Math.min(1,-turn/1.05));aimY=Math.max(-1,Math.min(1,(-.226-seatPitch)/.5))
+   $('hover').textContent=mine()>=0?'Tıkla, fırlat':aimItem>=0?kinds[aimItem]+' · tıkla, al':hover>=0?deck.names[hover]:''
+   $('app').classList.toggle('aim',aimItem>=0||hover>=0||mine()>=0)
+  }
+  else if(free&&!modal){
+   if(!sit)yaw-=edge*dt*1.7
+   const a=findItem();aimItem=mine()<0?a:-1
+   $('hover').textContent=mine()>=0?'Tıkla, fırlat':aimItem>=0?kinds[aimItem]+' · tıkla, al':hover>=0?deck.names[hover]:''
+  }
+ { // kahraman kartını yakından göster
+   const on=hover>=0&&g.mode==='heroes'&&g.phase==='play'&&!modal?hover:-1
+   if(on!==shown){shown=on;$('lens').hidden=on<0;if(on>=0){$('lens').innerHTML='<img alt="" src="'+deck.images[on].image.toDataURL()+'">';$('lens').className=on%8<4?'right':''}}
+  }
+  ghost.hurt=Math.max(0,ghost.hurt-dt)
   if(!sit&&!modal){
    const f=(+keys.has('KeyW')||+keys.has('ArrowUp'))-(+keys.has('KeyS')||+keys.has('ArrowDown'))-joyY
    const r=+keys.has('KeyD')-keys.has('KeyA')+joyX
@@ -138,15 +233,19 @@ export function world({state,send,pick,seat}){
   camPos.lerp(camTarget,sit||focus>.03?e:1-Math.exp(-dt*23))
   camera.position.copy(camPos);camera.position.y+=.54*sin(focus*PI)
   let diff=(sit?a+turn:yaw)-camYaw
-  camYaw+=Math.atan2(sin(diff),cos(diff))*(sit||focus>.04?e:1)
-  camPitch+=((sit?-.226:pitch)-camPitch)*(sit||focus>.04?e:1)
+  camYaw+=Math.atan2(sin(diff),cos(diff))*(!locked()&&sit||focus>.04&&focus<.96?e:1)
+  camPitch+=((sit?seatPitch:pitch)-camPitch)*(!locked()&&sit||focus>.04&&focus<.96?e:1)
   camera.rotation.set(camPitch-.13*sin(focus*PI),camYaw,walk?.0022*sin(t*6):0,'YXZ')
+  shake=Math.max(0,shake-dt*2.6);flash=Math.max(0,flash-dt*2.2)
+  if(shake>0){camera.rotation.z+=shake*.16*sin(t*31);camera.rotation.y+=shake*.09*sin(t*27)}
+  $('sore').style.opacity=Math.min(.95,(me.hurt||0)/125+flash*.45)
   const fov=61-6*focus+Math.max(0,1.43-aspect)*31
   if(Math.abs(camera.fov-fov)>.005){camera.fov=fov;camera.updateProjectionMatrix()}
   updateRoom(t);spinner.rotation.y=t*.45
   for(let i=0;i<4;i++){
    let p=g.people[i]
-   if(!p&&i===1&&g.phase==='lobby'&&g.people.filter(Boolean).length===1&&g.you===0)p={name:'Fındık · Bot',sit:true,yaw:.51*sin(t*.82),pitch:.09}
+   if(!p&&i===1&&g.phase==='lobby'&&g.people.filter(Boolean).length===1&&g.you===0)p={name:'Fındık · Bot',hurt:ghost.hurt,sit:true,yaw:.51*sin(t*.82),pitch:.09}
+   if(p)p.holding=(g.items||[]).some(o=>o.by===i)
    const b=buddies[i];b.update(i===g.you?null:p,t,dt,just)
    if(p&&i!==g.you&&p.secret!=null)b.badge.lookAt(camera.position)
    if(!g.people[i]?.sit||g.phase==='lobby')continue
@@ -157,6 +256,31 @@ export function world({state,send,pick,seat}){
     obj.position.y=.993-.103*Math.floor(j/8)+(on?.018:0)
    }
   }
+  camera.updateMatrixWorld()
+  ;(g.items||[]).forEach((o,k)=>{
+   const m=things[k],f=flying.get(k);m.visible=true
+   if(f){
+    const q=(t-f.t)*20,n=f.path.length/3-1
+    if(q>=n){flying.delete(k);m.position.set(o.x,o.y,o.z);m.rotation.set(0,m.rotation.y,0);return}
+    const a=Math.floor(q)*3,u=q%1;m.position.set(...[0,1,2].map(c=>f.path[a+c]*(1-u)+f.path[a+3+c]*u));m.rotation.x+=dt*11*(1-q/n);m.rotation.y+=dt*4*(1-q/n)
+   }else if(o.by===g.you){m.position.set(.3,-.235-.35*size(k),-.62-size(k));camera.localToWorld(m.position);m.quaternion.copy(camera.quaternion)}
+   else if(o.by>=0){const b=buddies[o.by];if(!b.root.visible){m.visible=false;return}m.position.set(.08,-.3-size(k)*.5,.06);b.arms[1].localToWorld(m.position)}
+   else{m.position.set(o.x,o.y,o.z);m.rotation.x=m.rotation.z=0}
+   m.scale.setScalar(k===aimItem?1.1+.05*sin(t*9):o.by===g.you&&!f?.62:1)
+  })
+  for(const m of gloves)m.visible=false
+  for(let n=slaps.length-1;n>=0;n--){
+   const s=slaps[n],q=(t-s.t)/.36,m=gloves[s.from];if(q>=1){slaps.splice(n,1);continue}
+   const self=s.from===g.you
+   if(self)camera.localToWorld(v1.set(.42,-.34,-.5));else{const b=buddies[s.from];if(!b.root.visible){slaps.splice(n,1);if(!s.done)hit(s.to,s.from,1);continue}b.arms[1].localToWorld(v1.set(0,-.2,.1))}
+   if(s.to===g.you)camera.localToWorld(v2.set(.18,-.02,-.42));else if(s.to<0)camera.localToWorld(v2.set(-.35,-.05,-1.1));else{buddies[s.to].head.getWorldPosition(v2)}
+   const dx=v2.x-v1.x,dz=v2.z-v1.z,l=Math.hypot(dx,dz)||1,k=q<.5?1-(1-q*2)**2:1-((q-.5)*2)**2,w=q<.5?1-q*2:-(q-.5)*1.6
+   m.visible=true;m.position.lerpVectors(v1,v2,k);m.position.x+=-dz/l*w*.75-dx/l*.3*k*(s.to===g.you?0:1);m.position.z+=dx/l*w*.75-dz/l*.3*k*(s.to===g.you?0:1);m.position.y+=.12*sin(q*PI)
+   m.quaternion.copy(camera.quaternion);m.rotateY(w*1.2);m.rotateZ(-w*.5)
+   if(q>=.45&&!s.done){s.done=true;hit(s.to,s.from,1)}
+  }
+  for(let n=later.length-1;n>=0;n--)if(t>=later[n].t)later.splice(n,1)[0].go()
+  star.update(dt,camera)
   just=false
   if(t-stamp>.055){
    stamp=t
@@ -168,5 +292,5 @@ export function world({state,send,pick,seat}){
   $('load').hidden=true
  }
  requestAnimationFrame(frame)
- return {sync,deck}
+ return {sync,deck,fx,slap,lock,unlock}
 }

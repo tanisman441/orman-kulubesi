@@ -1,6 +1,7 @@
 // Oda, davet edenin sekmesinde yaşar (server.mjs'in tarayıcı karşılığı). Arkadaşlar PeerJS ile doğrudan ona bağlanır.
 // link({code, token, onroom}) WebSocket gibi davranan bir nesne verir: send, close, onopen, onmessage, onclose.
 import {roomState,enter,leave,apply,view,moving,active} from './rules.js'
+import {acts,play,tidy,upgrade,drop} from './saka.js'
 const PRE='orman-kulubesi-tr1-',key=()=>[...crypto.getRandomValues(new Uint8Array(9))].map(b=>b.toString(16).padStart(2,'0')).join('')
 const read=k=>{try{return sessionStorage.getItem(k)}catch{return null}}
 const home=location.origin+location.pathname.replace(/index\.html$/,'').replace(/\/$/,'')
@@ -11,10 +12,13 @@ export const closeRoom=()=>{if(!room)return false;for(const w of room.links)w.se
 function openRoom(code){
  let old=null;try{old=JSON.parse(read('orman-oda-'+code))}catch{}
  const r={g:old?.g||roomState(),code:old?code:key(),keys:old?.keys||[],peers:[],cleanup:[],links:new Set(),invite:''}
+ upgrade(r.g)
+ const all=m=>{const t=JSON.stringify(m);r.peers.forEach(w=>w?.send(t))}
+ setInterval(()=>tidy(r.g,all),1000)
  r.g.people.forEach((p,i)=>{if(p){p.online=false;r.cleanup[i]=setTimeout(()=>r.drop(i),75000)}})
  const save=()=>{try{sessionStorage.setItem('orman-oda-'+r.code,JSON.stringify({g:r.g,keys:r.keys}))}catch{}}
  r.sync=()=>{save();r.peers.forEach((w,i)=>w?.send(JSON.stringify({type:'state',invite:r.invite,game:view(r.g,i)})))}
- r.drop=i=>{if(!r.g.people[i])return;clearTimeout(r.cleanup[i]);r.keys[i]=null;r.peers[i]=null;leave(r.g,i);r.sync()}
+ r.drop=i=>{if(!r.g.people[i])return;clearTimeout(r.cleanup[i]);r.keys[i]=null;r.peers[i]=null;drop(r.g,i);leave(r.g,i);r.sync()}
  r.attach=ws=>{
   let index=-1,t=0,count=0,frame=0;r.links.add(ws)
   ws.heard=data=>{
@@ -39,6 +43,7 @@ function openRoom(code){
      const {x,z,yaw,pitch,walk,hover}=r.g.people[index],m=JSON.stringify({type:'move',index,x,z,yaw,pitch,walk,hover})
      r.peers.forEach((w,i)=>{if(i!==index&&w&&!w.busy?.())w.send(m)});return
     }
+    if(acts.includes(a.type)){play(r.g,index,a,all);return}
     if(a.type==='leave'){r.drop(index);ws.close(1000);return}
     if(a.type==='boot'){if(index===r.g.host&&Number.isInteger(a.id)&&r.g.people[a.id]?.online===false)r.drop(a.id);return}
     apply(r.g,index,a);r.sync()

@@ -1,3 +1,4 @@
+import {heroes,heroQs} from './kahraman.js'
 export const animals='Kaplan Fil Tavşan Kurbağa Aslan Panda Civciv Tilki Domuz Koala Zürafa Penguen Ayı Timsah Kedi Maymun İnek Fare Köpek Baykuş Arı Koyun Geyik Balık'.split(' ')
 
 export const ids=animals.map((a,i)=>i)
@@ -31,7 +32,9 @@ export const qs=[
  ['Adımın içinde i harfi var mı?',1,6,7,13,14,16,22],
  ['Adım 5 harften uzun mu?',0,2,3,6,10,11,13,15,19]
 ]
-export const answer=(q,id)=>qs[q].includes(id)?'Evet':'Hayır'
+export const namesFor=g=>g?.mode==='heroes'?heroes:animals
+export const questionsFor=g=>g?.mode==='heroes'?heroQs:qs
+export const answer=(q,id,g)=>questionsFor(g)[q].includes(id)?'Evet':'Hayır'
 export const clean=(a,l=16)=>String(a||'').replace(/[<>\x00-\x1f\u202a-\u202e]/g,'').trim().slice(0,l)
 export const angles=[0,Math.PI,Math.PI/2,-Math.PI/2]
 export const spawns=[[1.62,4.76],[-3.58,2.44],[3.32,-1.83],[-3.25,-1.1]]
@@ -41,7 +44,7 @@ export function clear(x,z){
  return Math.abs(x)<6.06&&Math.abs(z)<5.24&&!solid.some(([a,b,r])=>Math.hypot(x-a,z-b)<r+.245)&&
  !(x<-1.51&&z< -2.24)&&!(x>-.34&&z<-4.57)&&!(x>4.28&&z< -2.22)&&!(x>2.26&&z>3.92)&&!(x< -5&&z>-.46)&&!(Math.abs(x)>5.44&&(Math.abs(z)>1.15||x>0))
 }
-export function roomState(){return {people:[null,null,null,null],host:0,phase:'lobby',turn:0,history:[],log:[],pending:null,step:0,round:1,winner:null,seq:0}}
+export function roomState(mode='animals'){return {mode,people:[null,null,null,null],host:0,phase:'lobby',turn:0,history:[],log:[],pending:null,step:0,round:1,winner:null,seq:0,items:null}}
 export function enter(g,name,bot=false){
  const i=g.people.indexOf(null)
  if(i<0)throw Error('Masa dolu. Bu kulübe dört kişilik.')
@@ -97,6 +100,11 @@ export function apply(g,i,a){
  }
  if(g.phase==='lobby'){
   if(type==='sit'){p.sit=!p.sit;p.walk=false;return}
+  if(type==='mode'){
+   if(i!==g.host)fail('Desteyi oda sahibi seçer.')
+   if(['heroes','animals'].includes(a.mode)&&g.mode!==a.mode){g.mode=a.mode;g.step++}
+   return
+  }
   if(type==='start'){
    if(i!==g.host)fail('Oyunu oda sahibi başlatır.')
    if(active(g).length<2)fail('Bir arkadaşını davet et.')
@@ -126,13 +134,13 @@ export function apply(g,i,a){
  const to=next(g)
  if(type==='pass'){note(g,{i,text:'Pas geçti.'});g.turn=to}
  else if(type==='ask'){
-  const q=Number.isInteger(id)&&qs[id]?id:null
-  const text=q===null?clean(a.text,115):qs[q][0]
+  const list=questionsFor(g),q=Number.isInteger(id)&&list[id]?id:null
+  const text=q===null?clean(a.text,115):list[q][0]
   if(!text||q===null&&g.people[to].bot)fail('Listeden bir soru seç.')
   g.pending={i,q,text,to}
  }else if(type==='guess'&&ids.includes(id)){
   let ok=id===p.secret
-  note(g,{i,text:'Tahmin · '+animals[id],reply:ok?'Doğru':'Yanlış',guess:id})
+  note(g,{i,text:'Tahmin · '+namesFor(g)[id],reply:ok?'Doğru':'Yanlış',guess:id})
   if(ok){p.score++;g.phase='done';g.winner=i}else{if(!p.closed.includes(id))p.closed.push(id);g.turn=to}
  }else fail('Geçersiz hamle.')
  g.step++
