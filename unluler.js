@@ -1,9 +1,9 @@
 // İsimler ve kategori bilgisi her tarayıcıda aynı. Sırayı sadece oda sahibi belirler.
 export const groups=[
- ['Müzik','Tarkan','Sezen Aksu','Sertab Erener','Barış Manço','Cem Karaca','Ajda Pekkan','Kenan Doğulu','Gülşen','Hadise','Mabel Matiz','Edis','Sıla'],
- ['Dizi ve sinema','Kıvanç Tatlıtuğ','Beren Saat','Haluk Bilginer','Tuba Büyüküstün','Şener Şen','Türkan Şoray','Kadir İnanır','Demet Evgar','Kenan İmirzalıoğlu','Çağatay Ulusoy','Hande Erçel','Afra Saraçoğlu'],
- ['Spor','Arda Güler','Mete Gazoz','Ebrar Karakurt','Hakan Çalhanoğlu','Zehra Güneş','Naim Süleymanoğlu','Yusuf Dikeç','Busenaz Sürmeneli','Arda Turan','Gizem Örge','Melissa Vargas','Cedi Osman'],
- ['Komedi','Cem Yılmaz','Ata Demirer','Gülse Birsel','Şahan Gökbakar','Kemal Sunal','Yılmaz Erdoğan','Beyazıt Öztürk','Gupse Özay','Yasemin Sakallıoğlu','Doğu Demirkol','Ali Sunal','Eser Yenenler']
+ ['Müzik','Tarkan','Sezen Aksu','Sertab Erener','Barış Manço','Murat Boz','Ajda Pekkan','Kenan Doğulu','Gülşen','Hadise','Mabel Matiz','Edis','Sıla'],
+ ['Dizi ve sinema','Kıvanç Tatlıtuğ','Beren Saat','Haluk Bilginer','Burak Özçivit','Şener Şen','Türkan Şoray','Kadir İnanır','Demet Evgar','Kenan İmirzalıoğlu','Çağatay Ulusoy','Hande Erçel','Afra Saraçoğlu'],
+ ['Spor','Arda Güler','Mete Gazoz','Ebrar Karakurt','Hakan Çalhanoğlu','Zehra Güneş','Alperen Şengün','Yusuf Dikeç','Busenaz Sürmeneli','Arda Turan','Gizem Örge','Melissa Vargas','Cedi Osman'],
+ ['Komedi','Cem Yılmaz','Ata Demirer','Gülse Birsel','Ezgi Mola','Binnur Kaya','Yılmaz Erdoğan','Beyazıt Öztürk','Gupse Özay','Engin Günaydın','Demet Akbağ','Tolga Çevik','Eser Yenenler']
 ]
 export const category=name=>groups.findIndex(group=>group.includes(name))
 export function shuffle(values){
@@ -28,7 +28,7 @@ export function starQuestions(names){
   ['Millî takımda futbol oynadım mı?',n=>['Arda Güler','Arda Turan','Hakan Çalhanoğlu'].includes(n)],
   ['Filenin Sultanları’nda oynadım mı?',n=>['Zehra Güneş','Melissa Vargas','Ebrar Karakurt','Gizem Örge'].includes(n)],
   ['Eurovision’da Türkiye’yi temsil ettim mi?',n=>['Ajda Pekkan','Sertab Erener','Kenan Doğulu','Hadise'].includes(n)],
-  ['Hababam Sınıfı’nda rol aldım mı?',n=>['Kemal Sunal','Şener Şen'].includes(n)],
+  ['Hababam Sınıfı’nda rol aldım mı?',n=>['Şener Şen'].includes(n)],
   ['Kartımda tek kelimelik bir isim mi var?',n=>!n.includes(' ')],
   ['İlk adım en fazla dört harfli mi?',n=>n.split(' ')[0].length<=4],
   ['İsmim sesli harfle mi başlıyor?',n=>/^[AEIİOÖUÜ]/.test(n)],

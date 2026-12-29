@@ -1,5 +1,5 @@
 import {doorway} from './odalar.js'
-import {sofas,rooms} from './harita.js'
+import {sofas,rooms,garden,pool} from './harita.js'
 import {T,PI,TAU,cos,sin,rnd,pick,tex,mat,group,box,egg,cyl,ring,line,bar,plane,ao,glow,light,batch} from './art.js'
 const oak='@#aa5a33',nut='@#70331e',dark='@#482319',pine='@#d79053',gold='#efac46',walls='#92a451',cream='#fff0c3'
 const spines=['#d05937','#587c7c','#dbab4c','#f3d291','#983c33','#64a493','#55404a']
@@ -170,12 +170,15 @@ export function room(scene){
  glow(scene,3.43,.9,-4.48,2.9,0xff7b16,.49)
  for(let j=0;j<50;j++){
   let a=j*2.4,r=14+rnd()*12,x=r*cos(a),z=r*sin(a),ht=2.6+rnd()*6.2
-  if(rooms.some(([a,b,c,d])=>x>a-1.6&&x<b+1.6&&z>c-1.6&&z<d+1.6))continue
+  if([...rooms,garden].some(([a,b,c,d])=>x>a-1.6&&x<b+1.6&&z>c-1.6&&z<d+1.6))continue
   cyl(out,'#83552c',x,.54,z,.13,3)
   for(let i=0;i<3;i++)cyl(out,pick(['#528765','#709653','#45896e','#85b448']),x,ht*(.26+.21*i),z,.04,ht*.53,(1.3-i*.25)*ht/5,8)
  }
  out.traverse(m=>{m.castShadow=false;if(m.isMesh){m.material=mat('!#b4cc9a');if(m.position.y>2.4)m.material=mat('!#a1bd8c');if(m.position.y>4)m.material=mat('!#95b490')}})
- box(s,'#85a844',0,-.387,0,65,.18,65)
+ { // zemin; havuzun yeri açık
+  const [a,b,c,d]=pool,G=(x0,x1,z0,z1)=>box(s,'#85a844',(x0+x1)/2,-.387,(z0+z1)/2,x1-x0,.18,z1-z0);G(-60,a,-33,72);G(b,60,-33,72);G(a,b,-33,c);G(a,b,d,72)
+ }
+ scene.userData.sun=sun
  for(let j=0;j<32;j++){
   let z=-5.8125+.375*j
   for(let i=-2;i<3;i++){

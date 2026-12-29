@@ -3,22 +3,24 @@ import {room} from './room.js'
 import {table,board,makeDeck} from './deck.js'
 import {friend} from './friends.js'
 import {ids} from './rules.js'
-import {angles,clear,inside,atTable,rests,movers,exit} from './harita.js'
+import {angles,clear,inside,atTable,rests,movers,exit,ground,inPool,outside,tramp,carry,applyMoved} from './harita.js'
 import {annex,knockables} from './odalar.js'
+import {yard} from './bahce.js'
+import {cinema} from './sinema.js'
 import {props,glove,stars} from './seyler.js'
-import {kinds,size} from './saka.js'
-import {wheel,emotes} from './emotlar.js'
+import {kinds,size,isDart,WAND} from './saka.js'
+import {wheel,emotes,onFoot} from './emotlar.js'
 import {unoTable,unoBack,layout,turnMark} from './unokart.js'
 import {slots,playable} from './uno.js'
 const $=id=>document.getElementById(id)
 export function world({state,send,pick,seat,act,sound}){
  const canvas=$('world'),scene=new T.Scene(),camera=new T.PerspectiveCamera(61,1,.03,54)
- const renderer=new T.WebGLRenderer({canvas,antialias:true,powerPreference:'high-performance'})
+ const renderer=new T.WebGLRenderer({canvas,antialias:true,alpha:true,powerPreference:'high-performance'})
  renderer.setPixelRatio(Math.min(1.65,devicePixelRatio))
  renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap
  renderer.shadowMap.autoUpdate=false;renderer.shadowMap.needsUpdate=true
  renderer.outputColorSpace=T.SRGBColorSpace
- const updateRoom=room(scene),board_=annex(scene),knocks=knockables(scene),wait=new Map(),spinner=table(scene),deck=makeDeck(),seats=[],buddies=[]
+ const updateRoom=room(scene),board_=annex(scene),updateYard=yard(scene),film=cinema(scene,$('film')),knocks=knockables(scene),wait=new Map(),spinner=table(scene),deck=makeDeck(),seats=[],buddies=[]
  for(let i=0;i<4;i++)seats.push(board(scene,deck,i))
  const worn=[]
  const buddy=(i,look=null)=>{ // kişi geldikçe; kıyafet değişince yeniden giydirilir
@@ -37,6 +39,7 @@ export function world({state,send,pick,seat,act,sound}){
  const uno=unoTable(scene,unoBack()),isUno=()=>state()?.mode==='uno',myCards=()=>{const g=state();return g.uno?slots(g.uno):new Map()}
  const mark=turnMark(scene);let unoKey='',unoHits=[]
  function aimed(){ // nişandaki kart; Uno'da yalnızca dolu yuvalar ve çekme destesi (24)
+  if(state()?.mode==='party')return -1
   if(!isUno())return ray.intersectObjects(hitboxes,false)[0]?.object.userData.id??-1
   const g=state(),k=g.step+'|'+g.uno?.hand;if(k!==unoKey){unoKey=k;const m=myCards();unoHits=[...hitboxes.filter(h=>m.has(h.userData.id)),uno.hit]}
   return ray.intersectObjects(unoHits,false)[0]?.object.userData.id??-1
@@ -44,7 +47,7 @@ export function world({state,send,pick,seat,act,sound}){
  const cardLabel=k=>k===24?'Desteden kart çek':deck.names[k]||''
  const target=new T.Mesh(new T.CylinderGeometry(1.84,1.85,1.12,32),dummy);target.position.y=.57;target.updateMatrixWorld()
  let w,h,portrait,aspect,x=1.62,z=4.76,yaw=.3,pitch=-.135,walk=false,hover=-1,focus=0,just=true,aimX=0,aimY=0,camYaw=.30,camPitch=-.135,turn=0
- const things=props(scene),gloves=[],star=stars(scene),hearts=stars(scene,true),flying=new Map(),slaps=[],later=[],v1=new T.Vector3(),v2=new T.Vector3(),ghost={hurt:0}
+ const things=props(scene),gloves=[],star=stars(scene),hearts=stars(scene,true),splash=stars(scene,false,0xa9e6ff),wetBefore=[],held3=new Map(),flying=new Map(),slaps=[],later=[],v1=new T.Vector3(),v2=new T.Vector3(),ghost={hurt:0,face:0,marks:[]}
  let seatPitch=-.226,aimItem=-1,shake=0,flash=0,now=0,shown=-1,free=false,px=null,edge=0
  let y=0,vy=0,low=false,run=false,pose=0,poseAt=0,third=false,dist=0,tp=false,mirror=false,pink=0,held=false
  const menu=wheel($('wheel'),k=>{pose=k;poseAt=now})
@@ -73,9 +76,48 @@ export function world({state,send,pick,seat,act,sound}){
    if(d<far){far=d;best=k}
   });return best
  }
- function toss(){const d=ray.ray.direction;act('throw',{d:[d.x,d.y,d.z].map(v=>+v.toFixed(3))})}
+ const mineK=()=>mine(),wand=()=>{const g=state();return g&&g.items?.[WAND]?.by===g.you},self=()=>({...state().people[state().you],x,z,y,yaw,pitch,low})
+ const holder=k=>(state().people||[]).findIndex(q=>q?.hold?.t==='p'&&q.hold.k===k)
+ const c1=new T.Vector3(),c2=new T.Vector3(),line3=new T.Ray()
+ function aimRay(){if(locked()||free){if(locked())pointer.set(0,0);else pointer.set(px?aimX:0,px?-aimY:0);ray.setFromCamera(pointer,camera);return ray.ray};camera.getWorldPosition(line3.origin);camera.getWorldDirection(line3.direction);return line3}
+ function sphere(r,c,R,out){ // ışın küreye değiyor mu: uzaklık puanı ve değdiği nokta
+  const t=Math.max(.01,c2.copy(c).sub(r.origin).dot(r.direction));out.copy(r.direction).multiplyScalar(t).add(r.origin);const d=out.distanceTo(c)
+  if(d<R)out.addScaledVector(r.direction,-Math.sqrt(R*R-d*d));else out.sub(c).multiplyScalar(R/d).add(c)
+  return {t,miss:Math.max(0,d-R)}
+ }
+ function aimBody(reach,slack){ // bakılan kişi, uzvu ve tam noktası
+  const g=state(),me=g.people[g.you],r=aimRay(),p=new T.Vector3();let best=null
+  buddies.forEach((b,i)=>{
+   if(i===g.you||!b.root.visible)return
+   const q=g.people[i],far=Math.hypot(b.root.position.x-(atTable(me)?camera.position.x:x),b.root.position.z-(atTable(me)?camera.position.z:z));if(far>(atTable(me)&&(!q||atTable(q))?6:reach))return
+   b.parts.forEach((w,n)=>{w.o.localToWorld(c1.set(...w.c));const h=sphere(r,c1,w.r,p),s=h.miss?100+h.miss/h.t:h.t;if(h.miss/h.t<slack&&(!best||s<best.s))best={i,part:n,s,t:h.t,at:p.clone()}})
+  });return best
+ }
+ function aimWand(){ // asanın tutacağı: kişi, eşya, saksı, lamba, sandalye
+  const g=state(),r=aimRay(),b=aimBody(9.5,.09);let best=b&&{t:'p',k:b.i,s:b.s,name:g.people[b.i]?.name};if(best&&!g.people[b.i])best=null
+  const p=new T.Vector3(),put=(t,k,X,Y,Z,R,name)=>{if(Math.hypot(X-x,Z-z)>9.5)return;const h=sphere(r,c1.set(X,Y,Z),R,p),s=h.miss?100+h.miss/h.t:h.t;if(h.miss/h.t<.07&&(!best||s<best.s))best={t,k,s,name}}
+  g.items.forEach((o,k)=>{if(k!==WAND&&o.by<0)put('i',k,things[k].position.x,things[k].position.y,things[k].position.z,size(k)+.06,kinds[k])})
+  movers.forEach((m,k)=>put('m',k,m.x,m.y+(m.h-m.y)/2,m.z,Math.max(.3,m.r),{pot:'Saksı',lamp:'Lamba',chair:'Sandalye'}[m.k]))
+  return best
+ }
+ let kickAt=0
+ function kickBall(power){ // önündeki topa vur
+  const g=state();for(const k of [16,17]){const o=g.items?.[k],m=things[k].position;if(!o||o.by>=0)continue
+   const dx=m.x-x,dz=m.z-z,l=Math.hypot(dx,dz);if(l>(power===2?1.7:.62)||now<kickAt||m.y>1.6+ground(x,z))continue
+   if(power===2&&l>.4&&(dx*-sin(yaw)+dz*-cos(yaw))/l<.3)continue
+   kickAt=now+(power===2?.3:.24);act('kick',{id:k,p:power,a:+(power===2?Math.atan2(sin(yaw+PI),cos(yaw+PI)):Math.atan2(dx+(-sin(yaw))*.5,dz-cos(yaw)*.5)).toFixed(3)});return true}
+  return false
+ }
+ function toss(){if(wand()&&state().people[state().you].hold){act('wand',{off:true,fling:true});return}const d=ray.ray.direction;act('throw',{d:[d.x,d.y,d.z].map(v=>+v.toFixed(3))})}
  function slap(kind='slap'){ // bakılan kişiye; yakında kimse yoksa boşa sallar
-  const g=state();if(!g)return;const me=g.people[g.you];let best=-1,top=atTable(me)?.72:.55
+  const g=state();if(!g)return;const me=g.people[g.you]
+  if(kind==='slap'&&wand()&&!atTable(me)){
+   if(me.hold){if(touchy)act('wand',{off:true});return}
+   const w=aimWand();if(w){act('wand',{t:w.t,k:w.k});sound('kiss')}else sound('miss');return
+  }
+  const hitAt=aimBody(2.7,.3);let best=-1,part=0,pt=null
+  if(hitAt){best=hitAt.i;part=hitAt.part;const v=buddies[best].parts[part].o.worldToLocal(hitAt.at.clone());pt=[v.x,v.y,v.z].map(n=>+n.toFixed(3))}
+  if(kind==='slap'&&!atTable(me)&&!(hitAt&&hitAt.s<100)&&kickBall(2))return
   camera.getWorldDirection(v2);const from=atTable(me)?camera.position.clone():new T.Vector3(x,1.6+y,z)
   if(tp)v2.y=0,v2.normalize()
   buddies.forEach((b,i)=>{
@@ -84,16 +126,16 @@ export function world({state,send,pick,seat,act,sound}){
    if(tp)v1.y=from.y
    const c=v1.sub(from).normalize().dot(v2);if(c>top){top=c;best=i}
   })
-  if(best>=0&&!g.people[best]){ghost.hurt=Math.max(0,Math.min(100,ghost.hurt+(kind==='kiss'?-14:9)));fx({kind,from:g.you,to:best});return}
+  if(best>=0&&!g.people[best]){ghost.hurt=Math.max(0,Math.min(100,ghost.hurt+(kind==='kiss'?-14:9)));ghost.marks=kind==='kiss'?ghost.marks.slice(2):[...ghost.marks,[part,...pt]].slice(-10);if(kind==='kiss'||!part)ghost.face=Math.max(0,Math.min(100,ghost.face+(kind==='kiss'?-14:9)));fx({kind,from:g.you,to:best,part,pt});return}
   if(best<0&&kind==='slap'&&!atTable(me)){ // önünde devrilecek eşya var mı
    let k=-1,far=1.9;movers.forEach((m,j)=>{const dx=m.x-x,dz=m.z-z,l=Math.hypot(dx,dz)-m.r;if(l<far&&(dx*-sin(yaw)+dz*-cos(yaw))/(l+m.r)>.72){far=l;k=j}})
    if(k>=0){act('knock',{id:k,a:Math.atan2(movers[k].x-x,movers[k].z-z)});return}
   }
-  if(best>=0)act(kind,{id:best})
+  if(best>=0)act(kind,kind==='slap'?{id:best,part,pt}:{id:best})
   else if(kind==='kiss'){sound('kiss');if(tp)buddies[g.you].kiss(now)}
   else{slaps.push({from:g.you,to:-1,t:now,done:true});sound('miss')}
  }
- function hit(to,from,f){ // darbe anı
+ function hit(to,from,f,part=0,pt=null){ // darbe anı
   const g=state(),b=buddies[to];if(!g)return
   if(to===g.you){
    shake=Math.min(1.4,shake+f);flash=1;sound('slap');if(tp)b.punch(sin(yaw),cos(yaw),f)
@@ -104,20 +146,26 @@ export function world({state,send,pick,seat,act,sound}){
   b.head.getWorldPosition(v1);const s=from===g.you?camera.position:buddies[from]?.root.position||camera.position
   let dx=v1.x-s.x,dz=v1.z-s.z,l=Math.hypot(dx,dz)||1;dx/=l;dz/=l
   if(f>=1)[dx,dz]=[dx*.35-dz,dz*.35+dx]
-  b.punch(dx,dz,f);star.burst(v1.clone(),f>=1?9:7);sound('slap')
+  b.punch(dx*(part?.6:1),dz*(part?.6:1),f);if(pt)b.parts[part].o.localToWorld(v1.set(...pt));star.burst(v1.clone(),f>=1?9:7);sound('slap')
  }
  function fx(a){
-  if(a.kind==='slap'){slaps.push({from:a.from,to:a.to,t:now,done:false})}
+  if(a.kind==='slap'){slaps.push({from:a.from,to:a.to,part:a.part,pt:a.pt,t:now,done:false})}
   if(a.kind==='kiss'){
    buddies[a.from]?.kiss(now)
    later.push({t:now+.26,go:()=>{const b=buddies[a.to];sound('kiss');if(a.to===state().you){pink=1;if(!tp){camera.localToWorld(v1.set(0,-.35,-1.9));hearts.burst(v1.clone(),8);return}}b.happy(now);b.head.getWorldPosition(v1);v1.y+=.25;hearts.burst(v1.clone(),8)}})
   }
   if(a.kind==='grab')sound('pop')
+  if(a.kind==='wand')sound('win')
+  if(a.kind==='drop'){
+   sound('pop');if(a.t==='p'&&a.k===state().you&&a.at){[x,z]=a.at;prevG=ground(x,z)}
+   if(a.path){flying.set(a.id,{path:a.path,t:now});if(a.hits.length)later.push({t:now+a.hits[1],go:()=>hit(a.hits[0],a.from,.7)})}
+  }
   if(a.kind==='knock'){sound('knock')}
   if(a.knocked){wait.set(a.knocked[0],now+a.knocked[1]);later.push({t:now+a.knocked[1],go:()=>sound('knock')})}
   if(a.win)later.push({t:now+(a.path.length/3-1)/20*(a.win.game==='darts'?1:.45),go:()=>{sound('win');v1.set(...a.path.slice(-3));if(a.win.game==='hoops')v1.set(16.1,2.9,10.5);star.burst(v1.clone(),14)}})
-  if(a.kind==='throw'){flying.set(a.id,{path:a.path,t:now});sound('miss');if(a.hits.length)later.push({t:now+a.hits[1],go:()=>hit(a.hits[0],a.from,.7)})}
+  if(a.kind==='throw'){flying.set(a.id,{path:a.path,t:now});sound(a.kick?'kick':'miss');if(a.hits.length)later.push({t:now+a.hits[1],go:()=>hit(a.hits[0],a.from,.7)})}
  }
+ let prevG=0,out=null,epoch='',skew=0,beams=[];const day=new T.Color('#9fdcf5'),dusk=new T.Color('#ffedc3'),fogA=new T.Color('#ffddaf'),fogB=new T.Color('#d8f0fa')
  let drag,joy,joyX=0,joyY=0,lx,ly,last=0,stamp=0,prev='',viewID=-1,oldSit=false,oldSeat=-1,oldRest=-1,bump=0,tipText='',api=null
  const touchy=matchMedia('(pointer:coarse)').matches
  const camTarget=new T.Vector3(),camPos=new T.Vector3(x,1.74,z)
@@ -216,11 +264,13 @@ export function world({state,send,pick,seat,act,sound}){
   if(e.code==='KeyV')third=!third
   if(e.code==='KeyG')menu.open()
  })
- window.addEventListener('keyup',e=>{keys.delete(e.code);if(e.code==='KeyG')menu.close(true)})
+ window.addEventListener('keyup',e=>{keys.delete(e.code);if(e.code==='KeyG')menu.close(true);if(e.code==='KeyE'&&state()?.people[state().you]?.hold)act('wand',{off:true})})
+ canvas.addEventListener('wheel',e=>{const h=state()?.people[state().you]?.hold;if(h&&now>kickAt){kickAt=now+.06;act('wand',{d:Math.max(1.5,Math.min(8,h.d-Math.sign(e.deltaY)*.5))})}},{passive:true})
  window.addEventListener('blur',()=>{keys.clear();menu.close();drag=null;joypad.onpointerup()})
  function sync(g,force=false){
   const i=g.you,p=g.people[i]
-  deck.select(g.mode,g.names,g.uno)
+  deck.select(g.mode==='party'?'animals':g.mode,g.names,g.uno);applyMoved(g.moved);if(g.now)skew=g.now-Date.now()
+  {const k=(g.epoch||0)+'|'+(p.epoch||0);if(epoch&&k!==epoch){x=p.x;z=p.z;y=vy=pose=0;held=third=false;prevG=0;keys.clear();flying.clear();slaps.length=later.length=0;oldRest=-1;oldSit=atTable(p);yaw=Math.atan2(x,z);pitch=-.135;just=true}epoch=k}
   if(i!==viewID||force){
    x=p.x;z=p.z;yaw=Math.atan2(x,z);pitch=-.135;camYaw=yaw;camPos.set(x,1.74,z)
    viewID=i;just=true
@@ -239,7 +289,7 @@ export function world({state,send,pick,seat,act,sound}){
   }
   $('joystick').classList.toggle('active',!atTable(p)&&!(p.rest>=0))
   seats.forEach((b,k)=>{
-   b.visible(g.phase!=='lobby'&&g.people.some(q=>q?.sit&&q.seat===k),p.sit&&p.seat===k)
+   b.visible(g.phase!=='lobby'&&g.mode!=='party'&&g.people.some(q=>q?.sit&&q.seat===k),p.sit&&p.seat===k)
    b.chairObj.visible=!(atTable(p)&&p.seat===k)
   })
   renderer.shadowMap.needsUpdate=true
@@ -272,18 +322,20 @@ export function world({state,send,pick,seat,act,sound}){
    if(on!==shown){shown=on;$('lens').hidden=on<0;if(on>=0){$('lens').innerHTML='<img alt="" src="'+deck.images[on].image.toDataURL()+'">';$('lens').className=on%8<4?'right':''}}
   }
   { // yakındaki koltuk ve market için tuş ipucu
-   const el=$('hover'),k=touchy||sit||rest>=0||modal?'':z>15.2?'M · Kıyafet seç':api.near()>=0?'R · Otur':''
+   const el=$('hover'),k=touchy||sit||modal?'':api.where()==='sinema'?'M · Video aç':rest>=0?'':api.where()==='market'?'M · Kıyafet seç':api.near()>=0?'R · Otur':''
    if(!el.textContent||el.textContent===tipText){if(k!==tipText||el.textContent!==k)el.textContent=k;tipText=k}
   }
-  ghost.hurt=Math.max(0,ghost.hurt-dt)
-  if(!sit&&rest<0&&!modal){
+  const carrier=sit?-1:holder(g.you)
+  if(me.hold&&!modal){$('hover').textContent='Bırak: E  ·  Fırlat: tıkla  ·  Uzaklık: tekerlek'}else if(wand()&&!sit&&!modal&&(locked()||free)){const w=aimWand();$('hover').textContent=w?w.name+' · E basılı tut, taşı':'Asa sende · birine ya da bir eşyaya bak'}
+  ghost.hurt=Math.max(0,ghost.hurt-dt);ghost.face=Math.max(0,ghost.face-dt);if(ghost.marks.length>Math.ceil(ghost.hurt/9))ghost.marks=ghost.marks.slice(1)
+  if(!sit&&rest<0&&!modal&&carrier<0){
    const f=(+keys.has('KeyW')||+keys.has('ArrowUp'))-(+keys.has('KeyS')||+keys.has('ArrowDown'))-joyY
    const r=+keys.has('KeyD')-keys.has('KeyA')+joyX
    yaw+=(+keys.has('ArrowLeft')-keys.has('ArrowRight'))*dt*1.98
    yaw=Math.atan2(sin(yaw),cos(yaw))
    low=held||keys.has('KeyC');run=!low&&(keys.has('ShiftLeft')||keys.has('ShiftRight'))
    if(keys.has('Space')&&y===0){vy=3.75;sound('jump');keys.delete('Space')}
-   const speed=dt*(low?1.25:run?4.7:2.36)/Math.max(1,Math.hypot(f,r))
+   const speed=dt*(inPool(x,z)&&ground(x,z)<-.4?.62:1)*(low?1.25:run?4.7:2.36)/Math.max(1,Math.hypot(f,r))
    let nx=x+(cos(yaw)*r-sin(yaw)*f)*speed,nz=z-(sin(yaw)*r+cos(yaw)*f)*speed
    if(run&&(f||r)&&t>bump&&!clear(nx,nz)){ // koşarken çarpan devirir
     const k=movers.findIndex((m,j)=>!g.tips?.[j]&&Math.hypot(m.x-nx,m.z-nz)<m.r+.5);if(k>=0){bump=t+.6;act('knock',{id:k,a:Math.atan2(movers[k].x-x,movers[k].z-z)})}
@@ -291,13 +343,21 @@ export function world({state,send,pick,seat,act,sound}){
    if(clear(nx,z))x=nx
    if(clear(x,nz))z=nz
    walk=!!(f||r)
+   if(walk)kickBall(run?1:0)
   }else low=run=false
   run&&=walk
-  if(y>0||vy){y+=vy*dt;vy-=10.5*dt;if(y<=0){y=0;vy=0}}
-  if(pose&&(walk||y>0||low||(sit||rest>=0)&&pose>8||emotes[pose-1][2]&&t-poseAt>emotes[pose-1][2]))pose=0
+  if(carrier>=0){const h=g.people[carrier].hold,at=carry(carrier===g.you?self():g.people[carrier],h),k=1-Math.exp(-dt*16);x+=(at[0]-x)*k;z+=(at[2]-z)*k;prevG=ground(x,z);y+=(Math.max(0,at[1]-prevG)-y)*k;vy=0;walk=run=false}
+  else{
+   const gr=sit||rest>=0?0:ground(x,z);if(y>0||prevG-gr>.15)y=Math.max(0,y+prevG-gr);prevG=gr
+   if(y>0||vy){
+    y+=vy*dt;vy-=10.5*dt
+    if(y<=0){const on=Math.hypot(x-tramp[0],z-tramp[1])<tramp[2]-.15;if(on&&vy<-2&&!low){vy=Math.min(8.4,-vy*.9+(keys.has('Space')||keys.has('KeyW')?2:.6));y=.001;sound('jump')}else{y=0;vy=0}}
+   }
+  }
+  if(pose&&((walk||y>0||low)&&!onFoot(pose)||(sit||rest>=0)&&(pose>8||pose===7)||emotes[pose-1][2]&&t-poseAt>emotes[pose-1][2]))pose=0
   tp=(third||!!pose||mirror)&&!sit
   focus+=((sit?1:0)-focus)*e
-  const height=(rest>=0?1.5:low?1.12:1.74)+y+(walk?.031*sin((run?15:11)*t):0)
+  const height=(rest>=0?1.5:low?1.12:1.74)+y+(sit||rest>=0?0:prevG)+(walk?.031*sin((run?15:11)*t):0)
   camTarget.set(sit?sin(a)*2.62:x,sit?1.62:height,sit?cos(a)*2.62:z)
   camPos.lerp(camTarget,sit||rest>=0||focus>.03?e:1-Math.exp(-dt*23))
   camera.position.copy(camPos);camera.position.y+=.54*sin(focus*PI)
@@ -308,7 +368,7 @@ export function world({state,send,pick,seat,act,sound}){
   dist+=((tp?2.7:0)-dist)*(1-Math.exp(-dt*9))
   if(mirror&&!sit){dist=2.7;tp=true}else if(dist>.02){ // 3. şahıs: arkadan, duvara girmeden
    const bx=sin(camYaw)*cos(camPitch),by=-sin(camPitch),bz=cos(camYaw)*cos(camPitch),cx=camera.position.x,cy=camera.position.y,cz=camera.position.z
-   let d=dist;while(d>.35&&(!inside(cx+bx*d,cz+bz*d,.2,cy+by*d)||cy+by*d>4.3||cy+by*d<.25))d-=.08
+   let d=dist;while(d>.35&&(!inside(cx+bx*d,cz+bz*d,.2,cy+by*d)||cy+by*d>(outside(cx+bx*d,cz+bz*d)?9:4.3)||cy+by*d<.25))d-=.08
    camera.position.set(cx+bx*d,cy+by*d+.12*d/2.7,cz+bz*d);tp&&=d>.8
   }else tp=false
   if(mirror&&tp){ // market: karakterin karşısından
@@ -321,21 +381,26 @@ export function world({state,send,pick,seat,act,sound}){
   pink=Math.max(0,pink-dt*.8);$('love').style.opacity=pink*.8
   const fov=61-6*focus+(run?6:0)+Math.max(0,1.43-aspect)*31
   if(Math.abs(camera.fov-fov)>.005){camera.fov+=(fov-camera.fov)*(just?1:1-Math.exp(-dt*12));camera.updateProjectionMatrix()}
-  updateRoom(t);spinner.rotation.y=t*.45;spinner.visible=!(isUno()&&g.phase!=='lobby')
+  updateRoom(t);updateYard(t);{ // dışarıda gökyüzü mavi, gölgeler bahçede
+   const o=camera.position.z>15&&outside(camera.position.x,camera.position.z),k=just?1:1-Math.exp(-dt*3);scene.background.lerp(o?day:dusk,k);scene.fog.color.lerp(o?fogB:fogA,k);scene.fog.density+=((o?.009:.028)-scene.fog.density)*k
+   const far=z>15;if(far!==out){out=far;const u=scene.userData.sun;if(far){u.target.position.set(-2,0,27);u.position.set(12,19,39)}else{u.target.position.set(1,0,7);u.position.set(-12.8,10.9,-15.1)}u.target.updateMatrixWorld();renderer.shadowMap.needsUpdate=true}
+  }
+  spinner.rotation.y=t*.45;spinner.visible=!((isUno()||g.mode==='party')&&g.phase!=='lobby')
   uno.update(g,t,camera,hover)
   { // sıra kimdeyse o parlar
-   const k=g.phase==='play'?g.pending?g.pending.to:g.turn:-1,q=k>=0?g.people[k]:null
+   const k=g.phase==='play'?g.pending?.to!=null?g.pending.to:g.turn:-1,q=k>=0?g.people[k]:null
    mark(q?.seat!=null?q:null,k===g.you&&sit,t);$('turn').hidden=k!==g.you
   }
   const mineNow=g.uno&&g.turn===g.you&&g.phase==='play'?myCards():null
   for(let i=0;i<buddies.length;i++){
    let p=g.people[i]
    if(p&&i!==g.you&&p.walk)knocks.sway(p.x,p.z,dt*(p.run?9:4))
-   if(!p&&i===1&&g.phase==='lobby'&&g.people.filter(Boolean).length===1&&g.you===0)p={name:'Fındık · Bot',hurt:ghost.hurt,sit:true,seat:atTable(me)&&me.seat===1?0:1,yaw:.51*sin(t*.82),pitch:.09}
-   if(p)p.holding=(g.items||[]).some(o=>o.by===i)
-   const b=buddies[i];b.update(i===g.you?tp?{...me,self:true,x,z,y,yaw,pitch,walk,run,low,pose,holding:p.holding}:null:p,t,dt,just)
+   if(!p&&i===1&&g.phase==='lobby'&&g.people.filter(Boolean).length===1&&g.you===0)p={name:'Fındık · Bot',hurt:ghost.hurt,face:ghost.face,marks:ghost.marks,sit:true,seat:atTable(me)&&me.seat===1?0:1,yaw:.51*sin(t*.82),pitch:.09}
+   if(p){p.holding=(g.items||[]).some(o=>o.by===i);const h=holder(i);p.carried=h>=0;if(h>=0&&i!==g.you){const at=carry(h===g.you?self():g.people[h],g.people[h].hold);p.x=at[0];p.z=at[2];p.y=Math.max(0,at[1]-ground(at[0],at[2]))}}
+   const b=buddies[i];b.update(i===g.you?tp?{...me,self:true,x,z,y,yaw,pitch,walk,run,low,pose,holding:p.holding,carried:carrier>=0}:null:p,t,dt,just)
    if(p&&i!==g.you&&p.secret!=null)b.badge.lookAt(camera.position)
-   if(!g.people[i]?.sit||g.phase==='lobby')continue
+   {const w=b.root.visible&&(i!==g.you||tp)?b.wet:i===g.you?prevG<-.45&&y<.2:false;if(w!==!!wetBefore[i]){wetBefore[i]=w;if(p||i===g.you)if(w){v1.set(i===g.you?x:b.root.position.x,.05,i===g.you?z:b.root.position.z);splash.burst(v1.clone(),14);if(Math.hypot(v1.x-x,v1.z-z)<9)sound('splash')}}}
+   if(!g.people[i]?.sit||g.phase==='lobby'||g.mode==='party')continue
    if(g.mode==='uno'){
     const full=new Set(layout(g.uno?.counts[i]||0)),k=1-Math.exp(-dt*15)
     seats[p.seat].pivots.forEach((obj,j)=>{
@@ -351,33 +416,47 @@ export function world({state,send,pick,seat,act,sound}){
    }
   }
   if(walk)knocks.sway(x,z,dt*(run?9:4))
-  if(knocks.update(g.tips,dt,t,wait))renderer.shadowMap.needsUpdate=true
+  held3.clear();g.people.forEach((q,i)=>{if(q?.hold?.t==='m'){const w=i===g.you?self():q,at=carry(w,q.hold),o=movers[q.hold.k],l=o.p3||=[at[0],at[1],at[2]],k=1-Math.exp(-dt*16);for(let n=0;n<3;n++)l[n]+=(at[n]-l[n])*k;held3.set(q.hold.k,[l[0],l[1],l[2],w.yaw])}});movers.forEach((o,k)=>{if(o.p3&&!held3.has(k))o.p3=null})
+  if(knocks.update(g.tips,dt,t,wait,held3))renderer.shadowMap.needsUpdate=true
   board_(g.people)
   camera.updateMatrixWorld()
   ;(g.items||[]).forEach((o,k)=>{
    const m=things[k],f=flying.get(k);m.visible=true
    if(f){
     const q=(t-f.t)*20,n=f.path.length/3-1
-    if(q>=n){flying.delete(k);m.position.set(o.x,o.y,o.z);m.rotation.set(0,k>12?PI:m.rotation.y,0);return}
-    const a=Math.floor(q)*3,u=q%1;m.position.set(...[0,1,2].map(c=>f.path[a+c]*(1-u)+f.path[a+3+c]*u));if(k>12)m.lookAt(f.path[a+3],f.path[a+4],f.path[a+5]);else{m.rotation.x+=dt*11*(1-q/n);m.rotation.y+=dt*4*(1-q/n)}
-   }else if(o.by===g.you&&!tp){m.position.set(.3,-.235-.35*size(k),-.62-size(k));camera.localToWorld(m.position);m.quaternion.copy(camera.quaternion);if(k>12)m.rotateY(PI)}
+    if(q>=n){flying.delete(k);m.position.set(o.x,o.y,o.z);m.rotation.set(0,isDart(k)?PI:m.rotation.y,0);return}
+    const a=Math.floor(q)*3,u=q%1;m.position.set(...[0,1,2].map(c=>f.path[a+c]*(1-u)+f.path[a+3+c]*u));if(isDart(k))m.lookAt(f.path[a+3],f.path[a+4],f.path[a+5]);else{m.rotation.x+=dt*11*(1-q/n);m.rotation.y+=dt*4*(1-q/n)}
+   }else if(g.people.some((q,i)=>{if(q?.hold?.t!=='i'||q.hold.k!==k)return false;const at=carry(i===g.you?self():q,q.hold,size(k));v1.set(...at);m.position.lerp(v1,1-Math.exp(-dt*16));m.rotation.y+=dt*2;return true})){}
+   else if(k===WAND&&o.by===g.you&&!tp){m.position.set(.34,-.27,-.62);camera.localToWorld(m.position);m.quaternion.copy(camera.quaternion);m.rotateZ(.16);m.rotateX(-.75)}
+   else if(k===WAND&&o.by>=0){const b=buddies[o.by];if(!b.root.visible){m.visible=false;return}m.position.set(.1,-.3,.2);b.arms[1].localToWorld(m.position);m.rotation.set(.75,b.root.rotation.y,0,'YXZ')}
+   else if(o.by===g.you&&!tp){m.position.set(.3,-.235-.35*size(k),-.62-size(k));camera.localToWorld(m.position);m.quaternion.copy(camera.quaternion);if(isDart(k))m.rotateY(PI)}
    else if(o.by>=0){const b=buddies[o.by];if(!b.root.visible){m.visible=false;return}m.position.set(.08,-.3-size(k)*.5,.06);b.arms[1].localToWorld(m.position)}
-   else{m.position.set(o.x,o.y,o.z);m.rotation.x=m.rotation.z=0;if(k>12)m.rotation.y=PI}
+   else{m.position.set(o.x,o.y,o.z);if(k!==16&&k!==17)m.rotation.x=m.rotation.z=0;if(isDart(k))m.rotation.y=PI;if(k===WAND){m.rotation.y=t;m.position.y+=.06*sin(t*2)}}
    m.scale.setScalar(k===aimItem?1.1+.05*sin(t*9):o.by===g.you&&!tp&&!f?.62:1)
   })
+  beams.forEach(b=>{b.visible=false})
+  g.people.forEach((q,i)=>{ // asadan tutulana ışık
+   const h=q?.hold;if(!h||!things[WAND].visible)return
+   if(h.t==='p'){const b=buddies[h.k];if(h.k===g.you&&!tp)camera.localToWorld(v2.set(0,-.5,-.6));else{v2.copy(b.root.position);v2.y+=.9+(h.k===g.you?y:g.people[h.k]?.y||0)}}
+   else if(h.t==='i')v2.copy(things[h.k].position);else{const l=held3.get(h.k);if(!l)return;v2.set(l[0],l[1]+.5,l[2])}
+   things[WAND].updateMatrixWorld();things[WAND].localToWorld(v1.set(0,.45,0));let b=beams[i];if(!b){b=beams[i]=new T.Mesh(new T.CylinderGeometry(1,1,1,10,1,true),new T.MeshBasicMaterial({color:0xc08cff,transparent:true,opacity:.75,blending:T.AdditiveBlending,depthWrite:false,toneMapped:false}));scene.add(b)}
+   const l=v1.distanceTo(v2)||.01;b.visible=true;b.position.lerpVectors(v1,v2,.5);b.quaternion.setFromUnitVectors(c1.set(0,1,0),c2.copy(v2).sub(v1).normalize());const w=.022+.008*sin(t*25);b.scale.set(w,l,w);if(Math.random()<dt*7)hearts.burst&&splash.burst(v2.clone(),2)
+  })
+  $('app').classList.toggle('kino',!!g.film&&x<-17.2&&z>16.7&&z<26.3)
+  film.update(g.film,skew,z>16.7&&z<26.3&&x<-16.4,camera,w,h)
   for(const m of gloves)if(m)m.visible=false
   for(let n=slaps.length-1;n>=0;n--){
    const s=slaps[n],q=(t-s.t)/.36,m=gloves[s.from]||=glove(scene,s.from);if(q>=1){slaps.splice(n,1);continue}
    const self=s.from===g.you&&!tp
-   if(self)camera.localToWorld(v1.set(.42,-.34,-.5));else{const b=buddies[s.from];if(!b.root.visible){slaps.splice(n,1);if(!s.done)hit(s.to,s.from,1);continue}b.arms[1].localToWorld(v1.set(0,-.2,.1))}
-   if(s.to===g.you&&!tp)camera.localToWorld(v2.set(.18,-.02,-.42));else if(s.to<0)camera.localToWorld(v2.set(-.35,-.05,-1.1));else{buddies[s.to].head.getWorldPosition(v2)}
+   if(self)camera.localToWorld(v1.set(.42,-.34,-.5));else{const b=buddies[s.from];if(!b.root.visible){slaps.splice(n,1);if(!s.done)hit(s.to,s.from,1,s.part,s.pt);continue}b.arms[1].localToWorld(v1.set(0,-.2,.1))}
+   if(s.to===g.you&&!tp)camera.localToWorld(v2.set(.18,-.02,-.42));else if(s.to<0)camera.localToWorld(v2.set(-.35,-.05,-1.1));else{const w=buddies[s.to];if(s.pt)w.parts[s.part].o.localToWorld(v2.set(...s.pt));else w.head.getWorldPosition(v2)}
    const dx=v2.x-v1.x,dz=v2.z-v1.z,l=Math.hypot(dx,dz)||1,k=q<.5?1-(1-q*2)**2:1-((q-.5)*2)**2,w=q<.5?1-q*2:-(q-.5)*1.6
    m.visible=true;m.position.lerpVectors(v1,v2,k);m.position.x+=-dz/l*w*.75-dx/l*.3*k*(s.to===g.you?0:1);m.position.z+=dx/l*w*.75-dz/l*.3*k*(s.to===g.you?0:1);m.position.y+=.12*sin(q*PI)
    m.quaternion.copy(camera.quaternion);m.rotateY(w*1.2);m.rotateZ(-w*.5)
-   if(q>=.45&&!s.done){s.done=true;hit(s.to,s.from,1)}
+   if(q>=.45&&!s.done){s.done=true;hit(s.to,s.from,1,s.part,s.pt)}
   }
   for(let n=later.length-1;n>=0;n--)if(t>=later[n].t)later.splice(n,1)[0].go()
-  star.update(dt,camera);hearts.update(dt,camera)
+  star.update(dt,camera);splash.update(dt,camera);hearts.update(dt,camera)
   just=false
   if(t-stamp>.055){
    stamp=t
@@ -389,9 +468,9 @@ export function world({state,send,pick,seat,act,sound}){
   $('load').hidden=true
  }
  requestAnimationFrame(frame)
- return api={mirror(v){mirror=v},get table(){return atTable(state().people[state().you])},near(){ // yakındaki boş koltuk
+ return api={where(){return x<-16.5&&z>16.5?'sinema':z>15.2&&z<22&&Math.abs(x)<5?'market':outside(x,z)?'bahce':''},film,mirror(v){mirror=v},get table(){return atTable(state().people[state().you])},near(){ // yakındaki boş koltuk
   const g=state(),me=g.people[g.you];let k=-1,far=1.75;if(atTable(me)||me.rest>=0)return -1
   rests.forEach((q,j)=>{const l=Math.hypot(q[0]-x,q[1]-z);if(l<far&&!g.people.some(p=>p&&p.rest===j)&&!(q[4]!=null&&g.tips?.[q[4]])){far=l;k=j}});return k},
-  sync,deck,fx,slap,lock,unlock,menu,jump(){keys.add('Space')},crouch(){held=!held;return held},view(){third=!third},dbg:{get v(){return {x,y,z,yaw,pose,tp,low,run,dist}},buddies,camera,go(a,b,c=yaw,d=0){x=a;z=b;yaw=c;pitch=d}}}
+  sync,deck,fx,slap,lock,unlock,menu,jump(){keys.add('Space')},crouch(){held=!held;return held},view(){third=!third},dbg:{aimBody,aimWand,aimRay,get v(){return {x,y,z,yaw,pose,tp,low,run,dist}},buddies,camera,go(a,b,c=yaw,d=0){x=a;z=b;yaw=c;pitch=d}}}
 }
 

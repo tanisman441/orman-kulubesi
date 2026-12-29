@@ -1,14 +1,27 @@
 // Kulübenin planı: odalar, kapılar, engeller, oturulan yerler, devrilen eşyalar. Kurallar da çizim de bunu kullanır.
 const {PI,sin,cos,abs,hypot}=Math
 export const angles=[0,PI,PI/2,-PI/2]
-export const rooms=[[-7,7,-6,6],[-7,7,6,15],[7,17,6,15],[-14,-7,6,15],[-5,5,15,22]] // kulübe, salon, oyun odası, mutfak, market
-export const doors=[[0,6,0],[7,10.5,1],[-7,10.5,1],[0,15,0]] // x, z, x yönünde mi açılır
+export const rooms=[[-7,7,-6,6],[-7,7,6,15],[7,17,6,15],[-14,-7,6,15],[-5,5,15,22],[-26,-17,17,26]] // kulübe, salon, oyun odası, mutfak, market, sinema
+export const doors=[[0,6,0],[7,10.5,1],[-7,10.5,1],[0,15,0],[-9,15,0],[-17,21.5,1]] // x, z, x yönünde mi açılır
 export const hoop={x:16.1,y:2.75,z:10.5,r:.3},dartboard={x:10.5,y:1.75,z:6.16,r:.45}
+// Bahçe: çit içi alan, havuz, futbol sahası (orta x, iki kale çizgisi, yarım kale), trambolin
+export const garden=[-17,17,15,40],pool=[4,13,26,34],WATER=-.12,field={x:-8,a:24.2,b:38.8,w:1.5,h:1.9},tramp=[11,18.7,1.45],pedestal=[1.75,9.6]
+export const trees=[[-15.7,17],[-15.9,27.4],[-15.9,33],[15.6,16.8],[15.7,23.8],[15.8,31.5],[15.6,38.6],[1.6,38.7],[-15.8,38.9]]
+export const benches=[[.2,29,-PI/2],[.2,33.5,-PI/2],[-12.6,15.9,0]],loungers=[[6,35.9],[8.5,35.9],[11,35.9]],grill=[1.9,23.4],parasol=[8.5,23.9]
+export const outside=(x,z,r=0)=>x>garden[0]+.15+r&&x<garden[1]-.15-r&&z>garden[2]+.15+r&&z<garden[3]-.15-r&&!(abs(x)<5.15+r&&z<22.15+r)
+export const inPool=(x,z)=>x>pool[0]&&x<pool[1]&&z>pool[2]&&z<pool[3]
+export function ground(x,z){ // ayağın bastığı yükseklik
+ if(z<15)return 0
+ if(inPool(x,z)){const d=Math.min(1,Math.min(x-pool[0],pool[1]-x,z-pool[2],pool[3]-z)/1.1);return -.95*d*d*(3-2*d)}
+ const r=hypot(x-tramp[0],z-tramp[1]);return r<tramp[2]?.5*Math.min(1,(tramp[2]-r)/.25):0
+}
+export const level=(x,z)=>inPool(x,z)?WATER:ground(x,z)
 const turn=(x,z,a,dx,dz)=>[x+cos(a)*dx+sin(a)*dz,z-sin(a)*dx+cos(a)*dz]
 const kitchen=[0,1,2,3].map(k=>[-10.4+1.25*sin(k*PI/2+PI/4),12.5+1.25*cos(k*PI/2+PI/4),k*PI/2+PI/4+PI])
 const desk=[[-.38,.97,PI],[.38,.97,PI],[1.45,-.09,-PI/2]].map(([dx,dz,a])=>[...turn(-3.6,-3.85,-.28,dx,dz),a-.28])
 // koltuklar: x, z, yön, üçlü mü
-export const sofas=[[5.42,-3.26,-.76,0],[4.01,4.88,PI,1],[-5.83,.72,PI/2,0],[-4,14,PI,1],[-6.05,12.4,PI/2,0],[4,14,PI,1],[6.05,12.4,-PI/2,0],[-5.95,8.4,PI/2,0],[13,14,PI,1],[9.6,14,PI,1]]
+export const sofas=[[5.42,-3.26,-.76,0],[4.01,4.88,PI,1],[-5.83,.72,PI/2,0],[-4,14,PI,1],[-6.05,12.4,PI/2,0],[4,14,PI,1],[6.05,12.4,-PI/2,0],[-5.95,8.4,PI/2,0],[13,14,PI,1],[9.6,14,PI,1],...[[-21.6,19.5],[-21.6,23.5],[-19.2,19.5],[-19.2,23.5]].map(([x,z])=>[x,z,-PI/2,1])]
+export const screen={x:-25.8,y:2.45,z:21.5,w:6.6}
 // devrilebilenler: tür, x, z, y, boy, renk/çiçek, yön
 export const movers=[
  ...[[-6.11,2.72,2],[6.02,3.72,1.9],[6.26,-1.37,2.1],[-6,-3.6,2],[5.92,1.3,1.85],[-1.86,5.33,1.64],[1.86,5.33,1.64],
@@ -20,13 +33,19 @@ export const movers=[
 ]
 // oturulan yerler: x, z, yön, yükseklik, (varsa) devrilen eşya numarası
 export const rests=[...sofas.flatMap(([x,z,a,two])=>(two?[-.54,.54]:[0]).map(dx=>[...turn(x,z,a,dx,.16),a,.76])),
- ...kitchen.map(([x,z,a],i)=>[x,z,a,.68,movers.length-4+i])]
+ ...kitchen.map(([x,z,a],i)=>[x,z,a,.68,movers.length-4+i]),
+ ...benches.flatMap(([x,z,a])=>[-.45,.45].map(dx=>[...turn(x,z,a,dx,.1),a,.56])),...loungers.map(([x,z])=>[x,z+.15,PI,.5])]
 const solid=[[0,0,1.75],...angles.map(a=>[sin(a)*2,cos(a)*2,.54]),[-4.65,-.89,.61],[4.23,3.55,.62],[4.91,-2.03,.34],[2.29,4.9,.32],[-5.81,1.86,.32],
- [-4,12.5,.62],[4,12.5,.62],[-10.4,12.5,.95],...movers.filter(m=>m.y===0&&(m.z>6||m.k==='chair')).map(m=>[m.x,m.z,m.k==='chair'?.42:m.r*.8])]
+ [-4,12.5,.62],[4,12.5,.62],[-10.4,12.5,.95],[...pedestal,.3],[...grill,.45],[...parasol,.55],...trees.map(([x,z])=>[x,z,.38])]
+// devrilenlerin yeri asayla değişebilir; engel de onunla taşınır
+const homes=movers.map(m=>[m.x,m.z,m.y,m.h]),marks=movers.map(m=>{const on=m.y===0&&(m.z>6||m.k==='chair'),e=[on?m.x:999,m.z,m.k==='chair'?.42:m.r*.8];solid.push(e);return [e,on]})
+export function applyMoved(o){
+ movers.forEach((m,j)=>{const q=o?.[j],[hx,hz,hy,hh]=homes[j];[m.x,m.z]=q||[hx,hz];m.y=q?0:hy;m.h=hh-hy+m.y;m.a2=q?.[2];const [e,on]=marks[j];e[0]=q||on?m.x:999;e[1]=m.z;rests.forEach(r=>{if(r[4]===j){r[0]=m.x;r[1]=m.z;r[2]=q?q[2]:m.a}})})
+}
 // dikdörtgen engeller: x0, x1, z0, z1
 const blocks=[...sofas.slice(3).map(([x,z,a,two])=>{const s=abs(cos(a))>.5,w=two?1.36:.72;return s?[x-w,x+w,z-.7,z+.7]:[x-.7,x+.7,z-w,z+w]}),
- [-6.3,-2.2,6,6.95],[3.1,5.3,6,7],[3.8,4.6,7.3,7.9],[-14,-12.75,6.4,12.3],[-14,-12.7,12.9,14.2],[11.7,12.7,6,6.95],[-3.4,-1.2,20.2,21],[1.2,3.4,20.2,21],[-5,-3.9,17,20],[3.9,5,17,20]]
-export const inside=(x,z,r=0,y=0)=>rooms.some(([a,b,c,d])=>x>a+.15+r&&x<b-.15-r&&z>c+.15+r&&z<d-.15-r)||
+ [-6.3,-2.2,6,6.95],[3.1,5.3,6,7],[3.8,4.6,7.3,7.9],[-14,-12.75,6.4,12.3],[-14,-12.7,12.9,14.2],[11.7,12.7,6,6.95],[-3.4,-1.2,20.2,21],[1.2,3.4,20.2,21],[-5,-3.9,17,20],[3.9,5,17,20],...benches.map(([x,z,a])=>abs(cos(a))>.5?[x-.95,x+.95,z-.35,z+.35]:[x-.35,x+.35,z-.95,z+.95]),...loungers.map(([x,z])=>[x-.4,x+.4,z-.85,z+.85])]
+export const inside=(x,z,r=0,y=0)=>rooms.some(([a,b,c,d])=>x>a+.15+r&&x<b-.15-r&&z>c+.15+r&&z<d-.15-r)||outside(x,z,r)||
  y<2.6&&doors.some(([a,b,s])=>{const [u,v]=s?[z-b,x-a]:[x-a,z-b];return abs(u)<.95-r&&abs(v)<.5+r})
 export function clear(x,z){
  if(solid.some(([a,b,r])=>hypot(x-a,z-b)<r+.245))return false
@@ -35,9 +54,23 @@ export function clear(x,z){
 }
 export const atTable=p=>!!p.sit&&!p.up
 export const spot=p=>atTable(p)?[sin(angles[p.seat])*1.965,cos(angles[p.seat])*1.965]:p.rest>=0?rests[p.rest]:[p.x,p.z]
-export const eye=p=>atTable(p)?[sin(angles[p.seat])*2.62,1.62,cos(angles[p.seat])*2.62]:p.rest>=0?[rests[p.rest][0],1.5,rests[p.rest][1]]:[p.x,(p.low?1.1:1.74)+(p.y||0),p.z]
+export const eye=p=>atTable(p)?[sin(angles[p.seat])*2.62,1.62,cos(angles[p.seat])*2.62]:p.rest>=0?[rests[p.rest][0],1.5,rests[p.rest][1]]:[p.x,(p.low?1.1:1.74)+(p.y||0)+ground(p.x,p.z),p.z]
 export function exit(p){ // kalkınca ayakta durulacak yer
  const [x,z,a]=p.rest>=0?rests[p.rest]:[sin(angles[p.seat])*2,cos(angles[p.seat])*2,angles[p.seat]]
  for(let r=.5;r<3;r+=.1)for(const d of [0,.5,-.5,1,-1,1.6,-1.6,2.4,-2.4,PI]){const u=x+sin(a+d)*r,v=z+cos(a+d)*r;if(clear(u,v))return [u,v]}
  return [1.62,4.76]
+}
+// Asayla tutulan şey nerede: tutanın bakış yönünde, duvardan geçmeden. t: p oyuncu, i eşya, m devrilen
+export function carry(p,h,r=.12){
+ const c=cos(p.pitch||0),dx=-sin(p.yaw)*c,dy=sin(p.pitch||0),dz=-cos(p.yaw)*c,[ex,ey,ez]=eye(p),drop=h.t==='i'?0:h.t==='p'?.95:.6;let out=[p.x,ground(p.x,p.z)+.3,p.z]
+ for(let d=.7;d<=h.d+.001;d+=.1){
+  const x=ex+dx*d,z=ez+dz*d,y=Math.max((h.t==='i'?level(x,z)+r:ground(x,z)),Math.min(outside(x,z)?5:2.5,ey+dy*d-drop))
+  if(!inside(x,z,.2,y))break
+  out=[x,y,z]
+ }
+ return out
+}
+export function place(x,z,ok=()=>true){ // en yakın basılabilir yer
+ for(let r=0;r<5;r+=.15)for(let k=0;k<(r?14:1);k++){const u=x+sin(k*.449)*r,v=z+cos(k*.449)*r;if(clear(u,v)&&ok(u,v)&&inside((x+u)/2,(z+v)/2))return [+u.toFixed(3),+v.toFixed(3)]}
+ return null
 }

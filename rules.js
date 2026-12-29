@@ -1,5 +1,7 @@
 import {cleanLook} from './kiyafet.js'
-import {dealUno,joinUno,playUno,unoView} from './uno.js'
+import {dealUno,joinUno,playUno,unoView,order} from './uno.js'
+import {newWord,playParty,after} from './parti.js'
+import {playFilm} from './film.js'
 import {dealStars,shuffle,starQuestions} from './unluler.js'
 export const animals='Kaplan Fil Tavşan Kurbağa Aslan Panda Civciv Tilki Domuz Koala Zürafa Penguen Ayı Timsah Kedi Maymun İnek Fare Köpek Baykuş Arı Koyun Geyik Balık'.split(' ')
 
@@ -56,6 +58,7 @@ export const answer=(q,id,g)=>questionsFor(g)[q].includes(id)?'Evet':'Hayır'
 export const clean=(a,l=16)=>String(a||'').replace(/[<>\x00-\x1f\u202a-\u202e]/g,'').trim().slice(0,l)
 export {angles,clear,inside,atTable} from './harita.js'
 import {angles,clear,atTable} from './harita.js'
+import {follow,fresh,free} from './saka.js'
 export const spawns=[[1.62,4.76],[-3.58,2.44],[3.32,-1.83],[-3.25,-1.1]]
 export const colors=['#ef8c39','#92c74c','#69cbd8','#fc9d9b','#c79be8','#f4d35e','#8fd6a5','#e5738a','#8ea9f0','#d9a679','#b8c2cc','#e8e07a']
 export const MAX=30 // odadaki kişi; masada 4 koltuk var, gerisi ayakta izler
@@ -78,7 +81,7 @@ function sitDown(g,p){ // en yakın boş koltuk
 }
 export function reset(g){
  if(g.mode==='celebs')deal(g)
- g.phase='lobby';g.pending=null;g.step++;g.round=1;g.winner=null;g.history=[];delete g.uno
+ g.phase='lobby';g.pending=null;g.step++;g.round=1;g.winner=null;g.history=[];delete g.uno;delete g.party
  for(let p of g.people)if(p){p.sit=p.bot;p.up=false;if(!p.bot)p.seat=null;p.closed=[];p.ready=false;p.score=0;delete p.secret}
 }
 export function leave(g,i){
@@ -88,25 +91,26 @@ export function leave(g,i){
  if(g.phase!=='lobby'&&played)reset(g)
 }
 export function view(g,i){
- return {...g,you:i,...(g.uno?{uno:unoView(g,i)}:{}),people:g.people.map((p,n)=>{if(!p)return null
+ return {...g,wordsUsed:undefined,filmNo:undefined,now:Date.now(),you:i,...(g.uno?{uno:unoView(g,i)}:{}),people:g.people.map((p,n)=>{if(!p)return null
  const {secret,...copy}=p
- if(i!==n||g.phase==='done')copy.secret=secret
+ if(i!==n||g.phase==='done'||g.party?.found.includes(n))copy.secret=secret
  return copy})}
 }
 function start(g){
  if(g.mode==='animals'||g.mode==='celebs'&&(g.phase==='done'||!g.names))deal(g)
- const list=players(g),deck=ids.slice()
+ const list=order(g),deck=ids.slice()
  g.turn=list[(g.round-1)%list.length];g.phase='play';g.people.forEach(q=>{if(q&&!q.sit)delete q.secret});g.pending=null;g.history=[];g.winner=null
  for(let i of list){
   let p=g.people[i]
-  if(g.mode==='uno')delete p.secret;else p.secret=deck.splice(Math.floor(Math.random()*deck.length),1)[0]
+  if(g.mode==='uno')delete p.secret;else if(g.mode==='party')p.secret=newWord(g);else p.secret=deck.splice(Math.floor(Math.random()*deck.length),1)[0]
   p.closed=[];p.ready=p.bot;p.up=false;p.rest=-1
  }
  if(g.mode==='uno')dealUno(g,list);else delete g.uno
+ if(g.mode==='party')g.party={found:[]};else delete g.party
  g.step++
 }
 const fail=msg=>{throw Error(msg)}
-function next(g){let l=players(g);return l[(l.indexOf(g.turn)+1)%l.length]}
+function next(g){let l=order(g);return l[(l.indexOf(g.turn)+1)%l.length]}
 function note(g,item){item.n=++g.notes||(g.notes=1);g.history.push(item);if(g.history.length>64)g.history.shift()}
 export function apply(g,i,a){
  const p=g.people[i],id=a.id,type=a.type
@@ -121,6 +125,13 @@ export function apply(g,i,a){
  if(type==='name'){p.name=clean(a.name)||p.name;return}
  if(type==='look'){p.look=cleanLook(a.look);return}
  if(type==='lobby'){if(i!==g.host)fail('Lobiye yalnızca oda sahibi dönebilir.');reset(g);return}
+ if(type==='film'){playFilm(g,i,a);return}
+ if(type==='unstick'){free(g,i);if(p.sit){if(g.phase==='lobby'){p.sit=false;p.seat=null}else p.up=true}[p.x,p.z]=spawns[i%4];p.epoch=(p.epoch||0)+1;return}
+ if(type==='restart'){
+  if(i!==g.host)fail('Her şeyi yalnızca oda sahibi sıfırlar.')
+  reset(g);fresh(g);delete g.film;g.epoch=(g.epoch||0)+1
+  g.people.forEach((q,k)=>{if(q){[q.x,q.z]=spawns[k%4];if(k>3){const a=k*2.4;for(let r=.3;r<3;r+=.2){const u=q.x+Math.sin(a)*r,v=q.z+Math.cos(a)*r;if(clear(u,v)){q.x=u;q.z=v;break}}}}});return
+ }
  if(type==='boot'){
   if(i!==g.host||!g.people[id]||g.people[id].online)fail('Bu oyuncu çıkarılamaz.')
   leave(g,id);return
@@ -129,7 +140,7 @@ export function apply(g,i,a){
   if(type==='sit'){if(p.sit){p.sit=false;p.seat=null}else sitDown(g,p);return}
   if(type==='mode'){
    if(i!==g.host)fail('Desteyi oda sahibi seçer.')
-   if(!['animals','celebs','uno'].includes(a.mode))fail('Geçersiz oyun modu.')
+   if(!['animals','celebs','uno','party'].includes(a.mode))fail('Geçersiz oyun modu.')
    if(g.mode!==a.mode){
     g.mode=a.mode;delete g.names;delete g.qs
     if(g.mode==='celebs')deal(g)
@@ -150,6 +161,7 @@ export function apply(g,i,a){
   if(p.sit){p.up=!p.up;p.rest=-1;return}
   sitDown(g,p);p.score=0
   if(g.mode==='uno'){if(g.phase==='play')joinUno(g,i)}
+  else if(g.mode==='party'){if(g.phase==='play')p.secret=newWord(g)}
   else if(g.phase==='play'){const left=ids.filter(k=>!g.people.some(q=>q&&q.secret===k));p.secret=left[Math.floor(Math.random()*left.length)]}
   return
  }
@@ -158,12 +170,13 @@ export function apply(g,i,a){
   if(type!=='ready')return
   p.ready=true
   if(players(g).every(k=>g.people[k].ready)){
-   if(g.people[g.winner].score>=2){g.round=1;for(const q of g.people)if(q)q.score=0}else g.round++
+   if(g.mode!=='party'&&g.people[g.winner].score>=2){g.round=1;for(const q of g.people)if(q)q.score=0}else g.round++
    start(g)
   }
   return
  }
  if(g.mode==='uno'){playUno(g,i,a,note);return}
+ if(g.mode==='party'){playParty(g,i,a,note);return}
  if(type==='flip'&&ids.includes(id)){
   p.closed=p.closed.filter(k=>k!==id);if(a.down)p.closed.push(id);return
  }
@@ -190,11 +203,11 @@ export function apply(g,i,a){
 export function moving(g,i,a){
  const p=g.people[i]
  if(!p)return
- const still=atTable(p)||p.rest>=0
+ const held=g.people.some(q=>q?.hold?.t==='p'&&g.people[q.hold.k]===p),still=atTable(p)||p.rest>=0||held
  if(!still&&Number.isFinite(a.x)&&Number.isFinite(a.z)&&clear(a.x,a.z)){p.x=a.x;p.z=a.z}
- p.walk=!!a.walk&&!still;p.run=p.walk&&!!a.run;p.low=!!a.low&&!still;p.y=still?0:Math.max(0,Math.min(1.2,+a.y||0));p.pose=Number.isInteger(a.pose)&&a.pose>0&&a.pose<13?a.pose:0
+ p.walk=!!a.walk&&!still;p.run=p.walk&&!!a.run;p.low=!!a.low&&!still;if(!held)p.y=still?0:Math.max(0,Math.min(5,+a.y||0));p.pose=Number.isInteger(a.pose)&&a.pose>0&&a.pose<14?a.pose:0
  p.yaw=Math.max(-50,Math.min(50,+a.yaw||0))
- p.pitch=Math.max(-1,Math.min(1,+a.pitch||0));p.hover=ids.includes(a.hover)?a.hover:-1
+ p.pitch=Math.max(-1,Math.min(1,+a.pitch||0));p.hover=ids.includes(a.hover)?a.hover:-1;follow(g,i)
 }
 
 

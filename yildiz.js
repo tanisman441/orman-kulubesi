@@ -23,12 +23,12 @@ export function starBack(){
  })
 }
 // unlu/foto.jpg: 8 sütunlu tek resim, sıra unluler.js'teki isim sırası. Kaynaklar ve lisanslar: fotograflar.html
-const order=groups.flatMap(([,...n])=>n),none=['Tuba Büyüküstün','Cem Karaca', 'Naim Süleymanoğlu', 'Şahan Gökbakar', 'Kemal Sunal', 'Yasemin Sakallıoğlu', 'Doğu Demirkol', 'Ali Sunal']
+const order=groups.flatMap(([,...n])=>n),none=[]
 let sheet=null
 const waiting=[]
 function photo(name,paint){
  if(none.includes(name))return
- if(!sheet){sheet=new Image();sheet.onload=()=>waiting.splice(0).forEach(f=>f());sheet.src='./unlu/foto.jpg?v=2'}
+ if(!sheet){sheet=new Image();sheet.onload=()=>waiting.splice(0).forEach(f=>f());sheet.src='./unlu/foto.jpg?v=3'}
  const go=()=>paint(order.indexOf(name));if(sheet.complete&&sheet.naturalWidth)go();else waiting.push(go)
 }
 export function starCard(name){

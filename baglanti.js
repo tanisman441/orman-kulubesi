@@ -6,6 +6,7 @@ const PRE='orman-kulubesi-tr1-',key=()=>[...crypto.getRandomValues(new Uint8Arra
 const read=k=>{try{return sessionStorage.getItem(k)}catch{return null}}
 const home=location.origin+location.pathname.replace(/index\.html$/,'').replace(/\/$/,'')
 let room=null
+export const solo={on:false} // botla yerelde oynarken boş oda eşyaları karıştırmasın
 export function setDeck(d){ // yalnızca odayı açan, lobideyken
  if(!room||room.g.phase!=='lobby')return false
  Object.assign(room.g,{mode:'custom',names:d.names,qs:d.qs});room.g.step++;room.pics=d.pics
@@ -23,7 +24,7 @@ function openRoom(code){
  if(r.g.mode==='custom')try{r.pics=JSON.parse(read('orman-resimler'))}catch{}
  r.deck=w=>{if(r.g.mode==='custom')r.pics?.forEach((pic,i)=>w.send(JSON.stringify({type:'deck',i,pic})))}
  const all=m=>{const t=JSON.stringify(m);r.peers.forEach(w=>w?.send(t))}
- setInterval(()=>tidy(r.g,all),1000)
+ setInterval(()=>{if(!solo.on)tidy(r.g,all)},1000)
  r.g.people.forEach((p,i)=>{if(p){p.online=false;r.cleanup[i]=setTimeout(()=>r.drop(i),75000)}})
  const save=()=>{try{sessionStorage.setItem('orman-oda-'+r.code,JSON.stringify({g:r.g,keys:r.keys}))}catch{}}
  r.sync=()=>{save();r.peers.forEach((w,i)=>w?.send(JSON.stringify({type:'state',invite:r.invite,game:view(r.g,i)})))}

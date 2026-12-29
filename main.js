@@ -6,6 +6,12 @@ import {roomState,enter,apply,moving,active,view,players as seated,namesFor,ques
 import {icon} from './icons.js'
 import {link,closeRoom,setDeck} from './baglanti.js'
 import * as ozel from './ozel.js'
+import {solo as alonePlay} from './baglanti.js'
+import {emoji,partyLeft,same} from './parti.js'
+import {order} from './uno.js'
+import {wordTex} from './friends.js'
+import {parseFilm} from './film.js'
+import {applyMoved} from './harita.js'
 import {play,tidy,upgrade} from './saka.js'
 const $=id=>document.getElementById(id)
 const esc=v=>String(v??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
@@ -34,6 +40,7 @@ function noise(type){ // tokat şaklaması, savurma, eşya alma
   if(type==='knock'){sound(150,true);setTimeout(()=>sound(95,true),90);return}
   if(type==='win'){[660,880,1180].forEach((f,i)=>setTimeout(()=>sound(f),i*90));return}
   if(type==='jump'){sound(260);return}
+  if(type==='kick'){sound(210,true);return}
   if(type==='kiss'){sound(880);setTimeout(()=>sound(1320),70);return}
   let loud=.75,tone=1500
   if(type==='slap'){ // art arda vurdukça kısılır, vuruşlar ritim tutar
@@ -59,11 +66,15 @@ $('panel').onclick=e=>{if(e.target===$('panel')&&!$('exit').hidden)close()}
 function action(target,label,handler,style='',symbol='',disabled=false){
  const b=document.createElement('button');b.innerHTML=(symbol?icon(symbol):'')+esc(label);b.className=style;b.onclick=handler;b.disabled=disabled;$(target).append(b);if(!touch&&['actions','extras','answers'].includes(target)){const k=document.createElement('kbd');k.textContent=target==='extras'?4:$(target).children.length;b.append(k)};return b
 }
-function showFace(i){return '<img alt="'+stage.deck.names[i]+'" src="'+stage.deck.images[i].image.toDataURL()+'"><p>'+stage.deck.names[i]+'</p>'}
-const modes={animals:'Hayvanlar',celebs:'Türk Ünlüler',custom:'Süper Kahraman',uno:'Uno'}
+function showFace(i){if(typeof i==='string')return '<img alt="'+esc(i)+'" src="'+wordTex(i).image.toDataURL()+'"><p>'+esc(i)+'</p>';return '<img alt="'+stage.deck.names[i]+'" src="'+stage.deck.images[i].image.toDataURL()+'"><p>'+stage.deck.names[i]+'</p>'}
+const modes={animals:'Hayvanlar',celebs:'Türk Ünlüler',custom:'Süper Kahraman',party:'Alın Kartı',uno:'Uno'}
 function preview(){
  if(s.mode==='uno'){
   panel('preview','Uno','<div class="fan">'+[7,46,69,96,103,107].map(c=>'<img alt="'+cardName(c)+'" src="'+unoFace(c).image.toDataURL()+'">').join('')+'</div><p>Aynı renkte ya da aynı işarette kart at, elini ilk bitiren turu alır. Uyan kartın yoksa ortadaki desteden çek.</p><p>+2 ve +4 yiyen kartları çeker, sırasını kaybeder. Tek kartın kalırken <b>UNO!</b> demezsen yakalanıp 2 kart çekersin.</p>')
+  action('content','Masaya dön',close,'teal');return
+ }
+ if(s.mode==='party'){
+  panel('preview','Alın Kartı','<div class="fan">'+['Pizza','Penguen','Astronot','Korsan','Şemsiye','Ejderha'].map(c=>'<img alt="'+c+'" src="'+wordTex(c).image.toDataURL()+'">').join('')+'</div><p>2-4 kişi oynanır. Herkesin alnına gizli bir karakter ya da nesne yapışır: seninkini herkes görür, sen göremezsin.</p><p>Sıra saat yönünde döner. Evet / hayır sorusu sor, yazarak ya da sesli. <b>Evet</b> alırsan bir daha sorarsın, <b>Hayır</b> alırsan sıra geçer. Bulunca <b>Bildim!</b> de ve yaz.</p>')
   action('content','Masaya dön',close,'teal');return
  }
  const deck=stage.deck
@@ -74,6 +85,39 @@ function preview(){
   $('album').append(card)
  }
  action('content','Masaya dön',close,'teal')
+}
+function drawParty(i,me){
+ const b=s.pending,turn=s.turn===i,found=s.party.found,out=found.includes(i),name=k=>k===i?'Sen':s.people[k].name
+ $('title').textContent=b?(b.i===i?'Cevap bekleniyor':s.people[b.i].name+': '+(b.text.length>44?b.text.slice(0,43)+'…':b.text)):turn&&me.sit?'Sıra sende, sen kimsin?':s.people[s.turn].name+' soruyor'
+ const l=order(s),k=l.indexOf(s.turn);$('status').textContent=l.map((_,n)=>l[(k+n)%l.length]).map(j=>(found.includes(j)?'✓ ':'')+name(j)).join(' → ')
+ if(['reply','result'].includes(modal)||['ask','guess'].includes(modal)&&!turn)close()
+ if(!me.sit){const full=seated(s).length>3;$('hint').textContent='Ayakta izliyorsun  ·  '+(full?'Masa dolu':'Boş koltuk var, oturup katılabilirsin');if(!full)action('actions','Masaya otur',seat,'gold','home');action('extras','Oyuncular',players);return}
+ if(b&&b.i!==i){for(const t of ['Evet','Hayır','Bilmiyorum'])action('actions',t,()=>send('reply',{text:t}),t==='Evet'?'teal':t==='Hayır'?'gold':'');$('hint').textContent=s.people[b.i].name+' · '+emoji(s.people[b.i].secret)+' '+s.people[b.i].secret}
+ else if(b)action('actions','Vazgeç',()=>send('pass'))
+ else if(turn){
+  action('actions','Soru sor',()=>{
+   panel('ask','Evet / hayır sorusu sor','<form class="flex" id="ownq"><input maxlength="115" id="q" placeholder="Canlı mıyım? Yenir miyim?" autocomplete="off"><button class="teal">Sor</button></form><p>Sesli konuşuyorsanız yazmadan da sorabilirsin.</p>')
+   $('ownq').onsubmit=e=>{e.preventDefault();const text=clean($('q').value,115);if(text){close();send('ask',{text})}};action('content','Sesli sordum',()=>{close();send('ask',{text:''})},'gold');if(!touch)$('q').focus()
+  },'teal','chat')
+  action('actions','Bildim!',()=>{
+   panel('guess','Sen kimsin?','<form class="flex" id="gu"><input maxlength="40" id="q" placeholder="Tahminini yaz" autocomplete="off"><button class="teal">Söyle</button></form><p>Yanlış bilirsen sıra geçer.</p>')
+   $('gu').onsubmit=e=>{e.preventDefault();const text=clean($('q').value,40);if(text){close();send('guess',{text})}};if(!touch)$('q').focus()
+  },'gold','search')
+  action('actions','Pas',()=>send('pass'),'','skip')
+ }else $('hint').textContent=out?'Bildin: '+me.secret+'!  ·  Diğerlerinin sorularını cevapla':'Alnındaki kartı arkadaşların görüyor'
+ if(me.up)action('extras','Masaya dön',seat,'gold','home');else action('extras','Kalk',seat)
+}
+function resetPanel(){
+ panel('reset','Bir şey takıldı mı?','<p>Kendini başa al: Yerinde sıkıştıysan kulübenin girişine dönersin, oyun bozulmaz.</p>'+(s.host===s.you?'<p>Her şeyi sıfırla: Oyun biter, puanlar, eşyalar ve herkes başlangıç yerine döner. Oda açık kalır.</p>':'<p>Oyunu tamamen sıfırlamayı odayı açan kişi yapabilir.</p>'))
+ action('content','Beni başa al',()=>{close();send('unstick')},'teal')
+ if(s.host===s.you)action('content','Her şeyi sıfırla',()=>{close();send('restart');notify('Her şey başa döndü.')},'gold')
+}
+function cinemaPanel(){
+ const f=s.film
+ panel('film','Orman Sineması',(f?'<p>'+esc(f.by)+' açtı.</p>':'')+'<form class="flex" id="fu"><input id="furl" maxlength="900" placeholder="YouTube ya da .mp4 linki yapıştır" autocomplete="off"><button class="teal">Aç</button></form><p>Sinemadaki herkes aynı anda izler. Bazı YouTube videoları başka sitede açılmaya kapalıdır, onlar burada oynamaz.</p>')
+ $('fu').onsubmit=e=>{e.preventDefault();const url=$('furl').value.trim();if(!parseFilm(url)){notify('Bu link açılmıyor. YouTube ya da .mp4 / .webm linki yapıştır.');return}close();send('film',{url})}
+ if(f){action('content',f.paused!=null?'Devam et':'Duraklat',()=>{close();send('film',{pause:f.paused==null})});action('content','Filmi kapat',()=>{close();send('film',{stop:true})})}
+ if(!touch)$('furl').focus()
 }
 function drawUno(i,me){
  const u=s.uno,turn=s.turn===i,other=s.people[s.turn],open=u.open!=null&&u.open!==i?s.people[u.open]:null
@@ -127,12 +171,14 @@ function draw(){
   $('status').textContent=alone?(file?'Tek kişilik oyun':live?'Lobin açık':'Bağlanıyor…'):'Masada '+sitting.length+' / 4'+(list.length>sitting.length?'  ·  Ayakta '+(list.length-sitting.length):'')
   if(!me.sit)$('hint').textContent=touch?'Sol çubukla yürü • Sürükleyerek etrafa bak':'R otur  ·  Shift koş  ·  Boşluk zıpla  ·  C eğil  ·  E tokat  ·  Q öp  ·  G hareket  ·  V kamera  ·  M market'
   if(!me.sit||!alone)action('actions',me.sit?'Kalk':full?'Masa dolu':'Masaya otur',seat,me.sit?'':'gold','home',!me.sit&&full)
-  if(alone)action('actions','Botla oyna',solo,'teal','play')
+  if(alone&&s.mode==='party')$('hint').textContent='Alın Kartı 2-4 kişiyle oynanır, arkadaşlarını davet et'
+  if(alone&&s.mode!=='party')action('actions','Botla oyna',solo,'teal','play')
   else if(host&&sitting.length>1)action('actions','Oyunu başlat',()=>send('start'),'gold','play')
   if(alone&&me.sit)action('extras','Kalk',seat)
   else action('extras','Oyuncular',players)
   if(['reply','guess','ask','result'].includes(modal))close()
  }else if(s.phase==='play'&&s.mode==='uno'){drawUno(i,me)
+ }else if(s.phase==='play'&&s.mode==='party'){drawParty(i,me)
  }else if(s.phase==='play'){
   const answering=s.pending?.to===i
   $('title').textContent=guessing?(s.mode==='celebs'?'Hangi ünlüsün?':s.mode&&s.mode!=='animals'?'Hangi karaktersin?':'Hangi hayvansın?'):s.pending?(answering?'Sana bir soru var':s.people[s.pending.to].name+' yanıtlıyor'):turn?'Sıra sende':other.name+' düşünüyor'
@@ -195,7 +241,7 @@ function send(type,data={}){
  if(local){
   try{
    apply(local,0,a)
-   if(type==='lobby')return home()
+   if(type==='lobby'||type==='restart')return home()
    receive(view(local,0))
    if(['ask','reply','guess','pass','ready','card','draw','uno','catch','sit'].includes(type))bot()
   }catch(e){notify(e.message)}
@@ -211,12 +257,13 @@ function act(type,data){ // tokat, eşya alma ve fırlatma
  if(local){upgrade(local);play(local,0,{type,...data},effect)}else if(live)transmit({type,...data})
 }
 function effect(a){
- for(const g of [s,local,online])if(g&&(g===s||(local?g===local:g===online))){g.items=a.items;g.tips=a.tips;g.people.forEach((p,i)=>{if(p){p.hurt=a.hurt[i];p.rest=a.rest[i];p.hoops=a.hoops[i];p.darts=a.darts[i]}})}
- if(a.kind==='rest'&&a.from===s.you)stage.sync(s)
- if(a.win)setTimeout(()=>notify((s.people[a.from]?.name||'')+' · '+(a.win.game==='hoops'?'Basket! +':'Dart: ')+a.win.n+'  (toplam '+a.win.total+')',3000),a.win.game==='hoops'?900:350)
+ for(const g of [s,local,online])if(g&&(g===s||(local?g===local:g===online))){g.items=a.items;g.tips=a.tips;g.people.forEach((p,i)=>{if(p){p.hurt=a.hurt[i];p.rest=a.rest[i];p.hoops=a.hoops[i];p.darts=a.darts[i];p.goals=a.goals[i];p.face=a.face[i];p.marks=a.marks[i];p.hold=a.hold[i];const q=a.tab[i];if(q)[p.sit,p.up,p.seat]=q}});g.moved=a.moved}
+ applyMoved(a.moved)
+ if(a.kind==='rest'&&a.from===s.you||a.kind==='wand'){stage.sync(s);draw()}
+ if(a.win)setTimeout(()=>notify((s.people[a.from]?.name||'')+' · '+(a.win.game==='goals'?'GOL! +':a.win.game==='hoops'?'Basket! +':'Dart: ')+a.win.n+'  (toplam '+a.win.total+')',3000),a.win.game==='hoops'?900:350)
  stage.fx(a)
 }
-setInterval(()=>{if(local)tidy(local,effect)},1000)
+setInterval(()=>{alonePlay.on=!!local;if(local)tidy(local,effect)},1000)
 function motion(a){
  if(local)moving(local,0,a)
  else if(live)transmit(a)
@@ -286,8 +333,8 @@ function reply(){
  for(const text of ['Evet','Hayır','Bilmiyorum'])action('answers',text,()=>{close();send('reply',{text})},text==='Evet'?'teal':'')
 }
 function result(){
- let win=s.people[s.winner],end=win.score>=2,me=s.people[s.you]
- panel('result',s.winner===s.you?(end?'Maçı kazandın!':'Turu kazandın!'):esc(win.name)+' kazandı!',(me.secret==null?'':showFace(me.secret))+'<p>'+seated(s).map(i=>esc(s.people[i].name)+' '+s.people[i].score).join(' · ')+'</p>',true)
+ let win=s.people[s.winner],end=s.mode!=='party'&&win.score>=2,me=s.people[s.you]
+ panel('result',s.mode==='party'?esc(win.name)+' ilk bildi!':s.winner===s.you?(end?'Maçı kazandın!':'Turu kazandın!'):esc(win.name)+' kazandı!',(me.secret==null?'':showFace(me.secret))+'<p>'+seated(s).map(i=>esc(s.people[i].name)+' '+s.people[i].score).join(' · ')+'</p>',true)
  action('content',me.ready?'Diğerleri bekleniyor…':end?'Rövanş':'Sıradaki tur',()=>send('ready'),'teal','',me.ready)
  if(s.you===s.host)action('content','Lobiye dön',()=>send('lobby'))
  else action('content','Odadan ayrıl',exitRoom)
@@ -320,10 +367,10 @@ function players(){
  const animals=namesFor(s)
  panel('players','Kulübedekiler',active(s).map(i=>{
   let p=s.people[i]
-  return '<div class="row"><span><i style="background:'+colors[i%colors.length]+'"></i>'+esc(p.name)+(s.you===i?' (sen)':'')+'</span><small>'+(!p.online?'Bağlantı yok':s.phase==='lobby'?(p.sit?'Masada':'Geziyor'):!p.sit?'Ayakta izliyor':s.uno?.counts[i]!=null?s.uno.counts[i]+' kart · '+p.score+' puan':animals[p.secret]?animals[p.secret]+' · '+p.score+' puan':p.score+' puan')+'</small></div>'
+  return '<div class="row"><span><i style="background:'+colors[i%colors.length]+'"></i>'+esc(p.name)+(s.you===i?' (sen)':'')+'</span><small>'+(!p.online?'Bağlantı yok':s.phase==='lobby'?(p.sit?'Masada':'Geziyor'):!p.sit?'Ayakta izliyor':s.uno?.counts[i]!=null?s.uno.counts[i]+' kart · '+p.score+' puan':typeof p.secret==='string'?p.secret+' · '+p.score+' puan':animals[p.secret]?animals[p.secret]+' · '+p.score+' puan':p.score+' puan')+'</small></div>'
  }).join('')+'<form class="flex" id="rename"><input id="nick" maxlength="16" aria-label="Adın" value="'+esc(name)+'"><button>Kaydet</button></form>')
  $('rename').onsubmit=e=>{e.preventDefault();saveName($('nick').value);close();send('name',{name});if(local&&online)transmit({type:'name',name})}
- action('content','Kıyafet marketi',market,'gold')
+ action('content','Kıyafet marketi',market,'gold');action('content','Sinemada video aç',cinemaPanel)
  if(s.host===s.you){
   for(const i of active(s))if(!s.people[i].online)action('content',s.people[i].name+' oyuncusunu çıkar',()=>send('boot',{id:i}))
   if(s.phase!=='lobby')action('content','Oyunu bitir ve lobiye dön',()=>{close();send('lobby')})
@@ -402,11 +449,13 @@ function connect(){
 }
 function bind(){
  $('club').onclick=players;$('invite').onclick=invitation;$('chat').onclick=chat
- for(const mode of ['animals','celebs','uno'])$(mode).onclick=()=>{if(s.mode!==mode){sound(445);send('mode',{mode})}}
+ for(const mode of ['animals','celebs','uno','party'])$(mode).onclick=()=>{if(s.mode!==mode){sound(445);send('mode',{mode})}}
  $('animals').innerHTML=icon('paw')+modes.animals
  $('celebs').innerHTML='<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 1l3.3 7 7.7 1-5.6 5.5 1.4 7.6-6.8-3.6-6.8 3.6 1.4-7.6L1 9l7.7-1Z"/></svg>'+modes.celebs
  $('custom').innerHTML='<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M14 1L3 14h8l-2 9 12-14h-8Z"/></svg>'+modes.custom
  $('uno').innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="5" width="11" height="16" rx="2" fill="#df3d35" stroke="#fff" transform="rotate(-14 7 13)"/><rect x="10" y="4" width="11" height="16" rx="2" fill="#2b78cf" stroke="#fff" transform="rotate(12 16 12)"/></svg>'+modes.uno
+ $('party').innerHTML='<span aria-hidden="true">🤔</span>'+modes.party
+ $('reset').onclick=resetPanel;if(touch)$('hover').onclick=()=>{if(stage.where()==='sinema')cinemaPanel()}
  $('preview').innerHTML=icon('search')
  $('preview').onclick=preview
 
@@ -416,7 +465,7 @@ function bind(){
  $('screen').onclick=async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen()}catch{notify('Tam ekran için F11 tuşunu kullan.')}}
  $('book').onclick=()=>panel('book','Tur geçmişi','<div class="list">'+(s.history.slice().reverse().map(h=>'<div><small>'+esc(s.people[h.i]?.name)+'</small><br>'+esc(h.text)+' <b>'+esc(h.reply||'')+'</b></div>').join('')||'<p>Henüz hamle yok.</p>')+'</div>')
  $('help').onclick=()=>{
-  panel('help','Ben Kimim?','<div class="list"><div><b>Bak</b> Ekrana bir kez tıkla, sonra fareyi oynatman yeter. Esc fareyi geri verir. Telefonda sürükle.</div><div><b>Yürü</b> WASD veya sol çubuk. Shift koş, Boşluk zıpla, C eğil. R ile masaya ya da yanındaki koltuğa otur, kalk. Oyun sürerken de kalkıp gezebilirsin, elin masada durur.</div><div><b>Odalar</b> Büyük kapıdan salona çık: mutfak, oyun odası ve market orada. Oyun odasında dart ve basket at.</div><div><b>Devir</b> Saksıya, lambaya, sandalyeye koşarak çarp ya da E tuşuna bas. Bir daha E ile kaldır.</div><div><b>V</b> birinci ve üçüncü şahıs arasında geçer.</div><div><b>G basılı tut</b>, hareket çarkından seç: dans, amuda kalkma, yoga ve dahası.</div><div><b>M ile market.</b> Ten, kıyafet, şapka, gözlük seç; hepsi ücretsiz.</div><div><b>Q ile öp.</b> Morluğu geçirir, mutlu eder.</div><div><b>E ile tokat</b> at, uyuyanı dürt. Üst üste yedikçe yüzü yavaşça morarır, sonra kendiliğinden geçer.</div><div><b>Fırlat</b> Masadaki veya yerdeki eşyaya tıkla, al. Bir daha tıkla, baktığın yere fırlat.</div><div><b>Düğmeler</b> 1, 2, 3 ve 4 tuşlarıyla da çalışır.</div><div><b>Davet et</b> ile bağlantıyı paylaş. İsim değiştirmek için sol üstteki patiye dokun. Herkes oturunca oda sahibi başlatır.</div><div><b>Alnındaki kartı bul.</b> Oda sahibi lobide Hayvanlar, Türk Ünlüler veya kendi yüklediği Süper Kahraman kartlarını seçer. Büyüteçle desteyi inceleyebilirsin. Türk Ünlüler modunda soruları kartta yazan isim ve kategoriye göre yanıtla. Başkalarının kartlarını görürsün. Masayı sürükleyerek yanlara bakabilirsin.</div><div>Bir soru sor. Sıradaki oyuncu sana cevap verir ve sıra ona geçer. Kartları dokunarak kapat veya tekrar aç.</div><div><b>Pas</b> ile sıranı ver. Tahmin etmek için Tahmin et düğmesine ve bir karta dokun. Yanlış tahmin sıranı bitirir. İki tur kazanan maçı alır.</div><div>T ile sohbet et, F ile el salla. Geçmiş için kitap simgesini kullan.</div></div>')
+  panel('help','Ben Kimim?','<div class="list"><div><b>Bak</b> Ekrana bir kez tıkla, sonra fareyi oynatman yeter. Esc fareyi geri verir. Telefonda sürükle.</div><div><b>Yürü</b> WASD veya sol çubuk. Shift koş, Boşluk zıpla, C eğil. R ile masaya ya da yanındaki koltuğa otur, kalk. Oyun sürerken de kalkıp gezebilirsin, elin masada durur.</div><div><b>Odalar</b> Büyük kapıdan salona çık: mutfak, oyun odası ve market orada. Oyun odasında dart ve basket at.</div><div><b>Devir</b> Saksıya, lambaya, sandalyeye koşarak çarp ya da E tuşuna bas. Bir daha E ile kaldır.</div><div><b>Bahçe</b> Mutfaktaki kapıdan çık. Topa yürüyerek sür, E ile şut çek. Havuzda yüz, trambolinde Boşluk ile yüksel. Bahçedeki sinemada M ile video linki yapıştır.</div><div><b>Asa</b> Salonda, girişin yanında durur. Al, birine ya da bir eşyaya bak, E tuşuna basılı tut ve taşı. Bırakınca iner, tıklarsan eşya fırlar, tekerlek uzaklığı ayarlar.</div><div><b>Takıldın mı?</b> Üstteki ↺ düğmesi ya da Backspace.</div><div><b>V</b> birinci ve üçüncü şahıs arasında geçer.</div><div><b>G basılı tut</b>, hareket çarkından seç: dans, amuda kalkma, yoga ve dahası.</div><div><b>M ile market.</b> Ten, kıyafet, şapka, gözlük seç; hepsi ücretsiz.</div><div><b>Q ile öp.</b> Morluğu geçirir, mutlu eder.</div><div><b>E ile tokat</b> at, uyuyanı dürt. Üst üste yedikçe yüzü yavaşça morarır, sonra kendiliğinden geçer.</div><div><b>Fırlat</b> Masadaki veya yerdeki eşyaya tıkla, al. Bir daha tıkla, baktığın yere fırlat.</div><div><b>Düğmeler</b> 1, 2, 3 ve 4 tuşlarıyla da çalışır.</div><div><b>Davet et</b> ile bağlantıyı paylaş. İsim değiştirmek için sol üstteki patiye dokun. Herkes oturunca oda sahibi başlatır.</div><div><b>Alnındaki kartı bul.</b> Oda sahibi lobide Hayvanlar, Türk Ünlüler veya kendi yüklediği Süper Kahraman kartlarını seçer. Büyüteçle desteyi inceleyebilirsin. Türk Ünlüler modunda soruları kartta yazan isim ve kategoriye göre yanıtla. Başkalarının kartlarını görürsün. Masayı sürükleyerek yanlara bakabilirsin.</div><div>Bir soru sor. Sıradaki oyuncu sana cevap verir ve sıra ona geçer. Kartları dokunarak kapat veya tekrar aç.</div><div><b>Pas</b> ile sıranı ver. Tahmin etmek için Tahmin et düğmesine ve bir karta dokun. Yanlış tahmin sıranı bitirir. İki tur kazanan maçı alır.</div><div>T ile sohbet et, F ile el salla. Geçmiş için kitap simgesini kullan.</div></div>')
   action('content','Anladım',close,'teal')
  }
  window.addEventListener('keydown',e=>{
@@ -427,7 +476,8 @@ function bind(){
   if(e.code==='KeyE')stage.slap()
   if(e.code==='KeyQ')stage.slap('kiss')
   if(e.code==='KeyR')rest()
-  if(e.code==='KeyM')market()
+  if(e.code==='KeyM'){if(stage.where()==='sinema'){e.preventDefault();cinemaPanel()}else market()}
+  if(e.code==='Backspace'){e.preventDefault();resetPanel()}
   if(e.code==='KeyF')send('wave')
   if(e.code==='KeyT'){e.preventDefault();chat()}
   if(e.code==='Escape'&&guessing){guessing=false;draw()}

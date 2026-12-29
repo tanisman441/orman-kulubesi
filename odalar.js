@@ -4,14 +4,14 @@ import {movers,sofas,hoop,dartboard} from './harita.js'
 import {pot,rug,painting,upholstered,shelf,windowWall,chair,fairy} from './room.js'
 const oak='@#aa5a33',nut='@#70331e',pine='@#d79053',gold='#efac46',dark='@#482319',cream='#fff0c3'
 export function lamp(s){cyl(s,nut,0,.93,0,.043,1.86);cyl(s,nut,0,.07,0,.29,.13);cyl(s,'!#ffbb58',0,1.87,0,.26,.52,.482);ring(s,gold,0,1.61,0,.48,.023);glow(s,0,1.625,.26,1.87,0xffad39,.33)}
-function wall(s,c,x,z,len,along,gap=0){ // gap: ortadaki kapı boşluğu
+export function wall(s,c,x,z,len,along,gap=0){ // gap: ortadaki kapı boşluğu
  const put=(u,w,y,h,col=c,t=.22)=>along?box(s,col,x,y,z+u,t,h,w):box(s,col,x+u,y,z,w,h,t)
  if(!gap){put(0,len,2.3,4.6);put(0,len,.14,.28,nut,.34);put(0,len,4.42,.2,nut,.36);return}
  for(const k of [-1,1]){const w=(len-gap)/2;put(k*(gap+w)/2,w,2.3,4.6);put(k*(gap+w)/2,w,.14,.28,nut,.34);put(k*(gap/2+.02),.17,1.4,2.8,oak,.4)}
  put(0,gap,3.7,1.8);put(0,gap+.36,2.85,.2,oak,.42)
 }
 export function doorway(s,c){wall(s,c,0,6,14,false,2)}
-function shell(s,x0,x1,z0,z1,floor){
+export function shell(s,x0,x1,z0,z1,floor){
  const w=x1-x0,d=z1-z0,x=(x0+x1)/2,z=(z0+z1)/2
  if(floor==='fayans')for(let i=0;i<w;i++)for(let j=0;j<d;j++)box(s,(i+j)%2?'#f3e3c0':'#c8764f',x0+i+.5,-.068,z0+j+.5,.985,.136,.985,.008)
  else for(let j=0;j<d/.375;j++)for(let i=0;i<Math.ceil(w/2.4);i++){const l=w/Math.ceil(w/2.4);box(s,pick(floor),x0+l*(i+.5),-.068,z0+.1875+.375*j,l-.012,.136,.37,.006)}
@@ -20,8 +20,8 @@ function shell(s,x0,x1,z0,z1,floor){
 }
 const wood=['@#a35b34','@#904627','@#a75532','@#ae6538','@#8d472b'],pale=['@#c98a55','@#bd7d49','@#d09660','@#c4854f']
 function side(s,x,z){cyl(s,oak,x,.62,z,.632,.12);cyl(s,nut,x,.32,z,.112,.65,.176);cyl(s,nut,x,.051,z,.4,.09,.5)}
-function pendant(s,x,z,c='#255851'){cyl(s,dark,x,3.91,z,.016,1.06);cyl(s,c,x,3.37,z,.148,.33,.498);egg(s,'!#ffeca2',x,3.19,z,.136);glow(s,x,3.09,z,1.67,0xffdc76,.28)}
-function sign(s,text,x,y,z,a=0,w=1.5){const g=group(s,x,y,z,a);box(g,nut,0,0,0,w,.4,.07,.02);const map=tex(384,96,(c,W,H)=>{c.fillStyle='#8a4a2a';c.fillRect(0,0,W,H);c.fillStyle='#ffe6a3';c.font='bold 58px "Trebuchet MS",Arial';c.textAlign='center';c.fillText(text,W/2,68,W-24)});plane(g,new T.MeshStandardMaterial({map}),0,0,.04,w-.08,.33)}
+export function pendant(s,x,z,c='#255851'){cyl(s,dark,x,3.91,z,.016,1.06);cyl(s,c,x,3.37,z,.148,.33,.498);egg(s,'!#ffeca2',x,3.19,z,.136);glow(s,x,3.09,z,1.67,0xffdc76,.28)}
+export function sign(s,text,x,y,z,a=0,w=1.5){const g=group(s,x,y,z,a);box(g,nut,0,0,0,w,.4,.07,.02);const map=tex(384,96,(c,W,H)=>{c.fillStyle='#8a4a2a';c.fillRect(0,0,W,H);c.fillStyle='#ffe6a3';c.font='bold 58px "Trebuchet MS",Arial';c.textAlign='center';c.fillText(text,W/2,68,W-24)});plane(g,new T.MeshStandardMaterial({map}),0,0,.04,w-.08,.33)}
 export function annex(scene){
  { // salon
   const s=group(scene),c='#b9694c'
@@ -49,7 +49,7 @@ export function annex(scene){
  { // oyun odası
   const s=group(scene),c='#4f7f93'
   shell(s,7,17,6,15,pale);wall(s,c,12,6,10,false);wall(s,c,17,10.5,9,true);windowWall(group(s,12,0,15,PI),10,0,4.4,c)
-  sofas.slice(8).forEach(q=>upholstered(s,...q))
+  sofas.slice(8,10).forEach(q=>upholstered(s,...q))
   for(const k of [-1,1]){box(s,'#fff0c3',14.3,.012,10.5+k*1.6,3.9,.012,.06)}
   box(s,'#fff0c3',12.35,.012,10.5,.06,.012,3.2);const arc=new T.Mesh(new T.RingGeometry(4.5,4.56,60,1,PI/2+.42,PI-.84),new T.MeshStandardMaterial({color:'#fff0c3'}));arc.rotation.x=-PI/2;arc.position.set(16.1,.014,10.5);s.add(arc)
   const h=group(s,hoop.x,hoop.y,hoop.z) // pota
@@ -71,7 +71,7 @@ export function annex(scene){
  }
  { // mutfak
   const s=group(scene),c='#d9b25a'
-  shell(s,-14,-7,6,15,'fayans');wall(s,c,-10.5,6,7,false);wall(s,c,-10.5,15,7,false);windowWall(group(s,-14,0,10.5,PI/2),9,1.2,2.8,c)
+  shell(s,-14,-7,6,15,'fayans');wall(s,c,-10.5,6,7,false);wall(s,c,-9,15,4,false,2);wall(s,c,-12.5,15,3,false);sign(s,'Bahçe',-9,3.25,14.8,PI,1.4);sign(s,'Mutfak',-9,3.25,15.2,0,1.5);windowWall(group(s,-14,0,10.5,PI/2),9,1.2,2.8,c)
   const k=group(s,-13.45,0,9.3,PI/2) // tezgah, ocak, lavabo
   box(k,'#3b7978',0,.44,0,5.7,.88,.86,.02);box(k,'@#c98a55',0,.93,.02,5.8,.1,.94,.02)
   for(let i=0;i<6;i++){box(k,'#4c9190',-2.38+i*.95,.45,.44,.84,.7,.04,.012);egg(k,gold,-2.08+i*.95,.6,.48,.035)}
@@ -84,7 +84,7 @@ export function annex(scene){
   cyl(s,'@#c98a55',-10.4,.8,12.5,.95,.09,.95,48);cyl(s,nut,-10.4,.4,12.5,.12,.78,.2);cyl(s,nut,-10.4,.05,12.5,.42,.09,.52);ao(s,-10.4,0,12.5,3.4,3.4)
   for(let i=0;i<4;i++){const a=i*PI/2+PI/4;cyl(s,cream,-10.4+.62*sin(a),.855,12.5+.62*cos(a),.2,.02);egg(s,['#e2503b','#dfa63b','#8fbe3c','#c98a48'][i],-10.4+.62*sin(a),.9,12.5+.62*cos(a),.09,.06,.09)}
   for(const y of [2.1,2.75]){box(s,oak,-9.2,y,6.32,2.6,.07,.42,.01);for(let i=0;i<8;i++)cyl(s,pick(['#e6c498','#3c8a83','#ed984b','#c0504a']),-10.3+i*.31,y+.13,6.32,.09,.2,.08)}
-  painting(s,-10.4,2.6,14.84,1.6,1.1,PI);painting(s,-7.16,2.4,13.3,1.2,.9,-PI/2)
+  painting(s,-12.4,2.6,14.84,1.6,1.1,PI);painting(s,-7.16,2.4,13.3,1.2,.9,-PI/2)
   pendant(s,-10.4,12.4,'#b43e25');pendant(s,-11,8.6,'#b43e25');light(scene,-10.4,3.2,10.8,0xffdca8,14,9);batch(s)
  }
  { // market
@@ -122,15 +122,15 @@ export function knockables(scene){
   return {m,o,b,soft,fall:0,v:0,a:0,down:false,sx:0,sv:0}
  }),axis=new T.Vector3(),off=new T.Vector3()
  return {sway(x,z,k=1){for(const q of list)if(!q.down&&Math.hypot(x-q.m.x,z-q.m.z)<q.m.r+.62)q.sv+=k},
- update(tips,dt,t,wait){
+ update(tips,dt,t,wait,held){
   let moving=false
   list.forEach((q,i)=>{
    const a=tips?.[i],on=a!=null&&!(wait.get(i)>t);if(on&&!q.down){q.a=a;q.v=.8}
    q.down=on;const flat=q.m.y?1.25:q.m.k==='chair'?1.5:1.38
    if(on){if(q.fall<flat||q.v<0){q.v+=9*dt;q.fall+=q.v*dt;if(q.fall>flat){q.fall=flat;q.v=q.v>1?-q.v*.25:0}}}else if(q.fall>0){q.fall=Math.max(0,q.fall-dt*3);q.v=0}
    q.sv+=(-q.sx*90-q.sv*4)*dt;q.sx=Math.max(-.12,Math.min(.12,q.sx+q.sv*dt))
-   const ang=q.fall+(q.down?0:q.sx),was=q.shown;if(was===ang)return;q.shown=ang;moving||=Math.abs(q.fall-(q.old||0))>.001;q.old=q.fall
-   axis.set(cos(q.a),0,-sin(q.a));q.o.quaternion.setFromAxisAngle(axis,ang);const r=q.m.r*.8;off.set(sin(q.a)*r,0,cos(q.a)*r);q.o.position.set(q.m.x+off.x,q.m.y,q.m.z+off.z).sub(off.applyQuaternion(q.o.quaternion))
+   const ang=q.fall+(q.down?0:q.sx),h=held?.get(i),[bx,by,bz,ba]=h||[q.m.x,q.m.y,q.m.z,q.m.a2??q.m.a??0],at=[bx,by,bz,ba].join(),was=q.shown;if(was===ang&&q.at===at)return;moving||=!h&&q.at!==at&&q.at!=null;q.at=at;q.shown=ang;q.b.rotation.y=ba;moving||=Math.abs(q.fall-(q.old||0))>.001;q.old=q.fall
+   axis.set(cos(q.a),0,-sin(q.a));q.o.quaternion.setFromAxisAngle(axis,ang);const r=q.m.r*.8;off.set(sin(q.a)*r,0,cos(q.a)*r);q.o.position.set(bx+off.x,by,bz+off.z).sub(off.applyQuaternion(q.o.quaternion))
    q.soft.forEach(e=>{e.visible=q.fall<.1})
   });return moving
  }}
