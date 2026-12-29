@@ -8,6 +8,8 @@ import {annex,knockables} from './odalar.js'
 import {props,glove,stars} from './seyler.js'
 import {kinds,size} from './saka.js'
 import {wheel,emotes} from './emotlar.js'
+import {unoTable,unoBack,layout} from './unokart.js'
+import {slots,playable} from './uno.js'
 const $=id=>document.getElementById(id)
 export function world({state,send,pick,seat,act,sound}){
  const canvas=$('world'),scene=new T.Scene(),camera=new T.PerspectiveCamera(61,1,.03,54)
@@ -32,6 +34,14 @@ export function world({state,send,pick,seat,act,sound}){
   const m=new T.Mesh(plate,dummy);m.position.set((i%8-3.5)*.178,1.091-Math.floor(i/8)*.103,.769+Math.floor(i/8)*.269)
   m.userData.id=i;hitboxes.push(m)
  }
+ const uno=unoTable(scene,unoBack()),isUno=()=>state()?.mode==='uno',myCards=()=>{const g=state();return g.uno?slots(g.uno):new Map()}
+ let unoKey='',unoHits=[]
+ function aimed(){ // nişandaki kart; Uno'da yalnızca dolu yuvalar ve çekme destesi (24)
+  if(!isUno())return ray.intersectObjects(hitboxes,false)[0]?.object.userData.id??-1
+  const g=state(),k=g.step+'|'+g.uno?.hand;if(k!==unoKey){unoKey=k;const m=myCards();unoHits=[...hitboxes.filter(h=>m.has(h.userData.id)),uno.hit]}
+  return ray.intersectObjects(unoHits,false)[0]?.object.userData.id??-1
+ }
+ const cardLabel=k=>k===24?'Desteden kart çek':deck.names[k]||''
  const target=new T.Mesh(new T.CylinderGeometry(1.84,1.85,1.12,32),dummy);target.position.y=.57;target.updateMatrixWorld()
  let w,h,portrait,aspect,x=1.62,z=4.76,yaw=.3,pitch=-.135,walk=false,hover=-1,focus=0,just=true,aimX=0,aimY=0,camYaw=.30,camPitch=-.135,turn=0
  const things=props(scene),gloves=[],star=stars(scene),hearts=stars(scene,true),flying=new Map(),slaps=[],later=[],v1=new T.Vector3(),v2=new T.Vector3(),ghost={hurt:0}
@@ -130,13 +140,13 @@ export function world({state,send,pick,seat,act,sound}){
   pointer.set(aimX,-aimY);ray.setFromCamera(pointer,camera)
   if(!atTable(g.people[g.you]))return ray.intersectObject(target,false).length?-2:-1
   if(g.phase!=='play')return -1
-  return ray.intersectObjects(hitboxes,false)[0]?.object.userData.id??-1
+  return aimed()
  }
  function cursor(e){
   if(locked())return
   hover=rayAt(e)
   canvas.style.cursor=hover===-1?'grab':'pointer'
-  $('hover').textContent=hover>=0?deck.names[hover]:''
+  $('hover').textContent=hover>=0?cardLabel(hover):''
  }
  canvas.oncontextmenu=e=>e.preventDefault()
  canvas.onpointerdown=e=>{
@@ -210,7 +220,7 @@ export function world({state,send,pick,seat,act,sound}){
  window.addEventListener('blur',()=>{keys.clear();menu.close();drag=null;joypad.onpointerup()})
  function sync(g,force=false){
   const i=g.you,p=g.people[i]
-  deck.select(g.mode,g.names)
+  deck.select(g.mode,g.names,g.uno)
   if(i!==viewID||force){
    x=p.x;z=p.z;yaw=Math.atan2(x,z);pitch=-.135;camYaw=yaw;camPos.set(x,1.74,z)
    viewID=i;just=true
@@ -247,18 +257,18 @@ export function world({state,send,pick,seat,act,sound}){
   }
   if(locked()){
    pointer.set(0,0);ray.setFromCamera(pointer,camera)
-   aimItem=mine()>=0||modal?-1:findItem();hover=g.phase==='play'&&sit&&aimItem<0&&mine()<0?ray.intersectObjects(hitboxes,false)[0]?.object.userData.id??-1:-1
+   aimItem=mine()>=0||modal?-1:findItem();hover=g.phase==='play'&&sit&&aimItem<0&&mine()<0?aimed():-1
    aimX=Math.max(-1,Math.min(1,-turn/1.05));aimY=Math.max(-1,Math.min(1,(-.226-seatPitch)/.5))
-   $('hover').textContent=mine()>=0?'Tıkla, fırlat':aimItem>=0?kinds[aimItem]+' · tıkla, al':hover>=0?deck.names[hover]:''
+   $('hover').textContent=mine()>=0?'Tıkla, fırlat':aimItem>=0?kinds[aimItem]+' · tıkla, al':hover>=0?cardLabel(hover):''
    $('app').classList.toggle('aim',aimItem>=0||hover>=0||mine()>=0)
   }
   else if(free&&!modal){
    if(!sit)yaw-=edge*dt*1.7
    const a=findItem();aimItem=mine()<0?a:-1
-   $('hover').textContent=mine()>=0?'Tıkla, fırlat':aimItem>=0?kinds[aimItem]+' · tıkla, al':hover>=0?deck.names[hover]:''
+   $('hover').textContent=mine()>=0?'Tıkla, fırlat':aimItem>=0?kinds[aimItem]+' · tıkla, al':hover>=0?cardLabel(hover):''
   }
  { // kartı yakından göster
-   const on=hover>=0&&g.phase==='play'&&!modal?hover:-1
+   const on=hover>=0&&hover<24&&!isUno()&&g.phase==='play'&&!modal?hover:-1
    if(on!==shown){shown=on;$('lens').hidden=on<0;if(on>=0){$('lens').innerHTML='<img alt="" src="'+deck.images[on].image.toDataURL()+'">';$('lens').className=on%8<4?'right':''}}
   }
   { // yakındaki koltuk ve market için tuş ipucu
@@ -311,7 +321,9 @@ export function world({state,send,pick,seat,act,sound}){
   pink=Math.max(0,pink-dt*.8);$('love').style.opacity=pink*.8
   const fov=61-6*focus+(run?6:0)+Math.max(0,1.43-aspect)*31
   if(Math.abs(camera.fov-fov)>.005){camera.fov+=(fov-camera.fov)*(just?1:1-Math.exp(-dt*12));camera.updateProjectionMatrix()}
-  updateRoom(t);spinner.rotation.y=t*.45
+  updateRoom(t);spinner.rotation.y=t*.45;spinner.visible=!(isUno()&&g.phase!=='lobby')
+  uno.update(g,t,camera,hover)
+  const mineNow=g.uno&&g.turn===g.you&&g.phase==='play'?myCards():null
   for(let i=0;i<buddies.length;i++){
    let p=g.people[i]
    if(p&&i!==g.you&&p.walk)knocks.sway(p.x,p.z,dt*(p.run?9:4))
@@ -320,6 +332,13 @@ export function world({state,send,pick,seat,act,sound}){
    const b=buddies[i];b.update(i===g.you?tp?{...me,self:true,x,z,y,yaw,pitch,walk,run,low,pose,holding:p.holding}:null:p,t,dt,just)
    if(p&&i!==g.you&&p.secret!=null)b.badge.lookAt(camera.position)
    if(!g.people[i]?.sit||g.phase==='lobby')continue
+   if(g.mode==='uno'){
+    const full=new Set(layout(g.uno?.counts[i]||0)),k=1-Math.exp(-dt*15)
+    seats[p.seat].pivots.forEach((obj,j)=>{
+     obj.visible=full.has(j);const on=(i===g.you?hover:p.hover)===j,ok=i===g.you&&mineNow?.has(j)&&playable(g.uno,mineNow.get(j))
+     obj.rotation.x+=((on?.123:-.04)-obj.rotation.x)*k;obj.position.y+=(.993-.103*Math.floor(j/8)+(ok?.045:0)+(on?.018:0)-obj.position.y)*k
+    });continue
+   }
    for(let j of ids){
     const obj=seats[p.seat].pivots[j],down=p.closed.includes(j),on=(i===g.you?hover:p.hover)===j
     const target=down?(on?-1.03:-1.52):on?.123:-.04

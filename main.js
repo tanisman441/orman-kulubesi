@@ -1,4 +1,6 @@
 import {world} from './world.js'
+import {colorNames,dots,cardName,face,playable,slots,botMove} from './uno.js'
+import {unoFace} from './unokart.js'
 import {shop,cleanLook,randomLook,defaultLook} from './kiyafet.js'
 import {roomState,enter,apply,moving,active,view,players as seated,namesFor,questionsFor,colors,answer,ids,clean} from './rules.js'
 import {icon} from './icons.js'
@@ -58,10 +60,14 @@ function action(target,label,handler,style='',symbol='',disabled=false){
  const b=document.createElement('button');b.innerHTML=(symbol?icon(symbol):'')+esc(label);b.className=style;b.onclick=handler;b.disabled=disabled;$(target).append(b);if(!touch&&['actions','extras','answers'].includes(target)){const k=document.createElement('kbd');k.textContent=target==='extras'?4:$(target).children.length;b.append(k)};return b
 }
 function showFace(i){return '<img alt="'+stage.deck.names[i]+'" src="'+stage.deck.images[i].image.toDataURL()+'"><p>'+stage.deck.names[i]+'</p>'}
-const modes={animals:'Hayvanlar',celebs:'Türk Ünlüler',custom:'Süper Kahraman'}
+const modes={animals:'Hayvanlar',celebs:'Türk Ünlüler',custom:'Süper Kahraman',uno:'Uno'}
 function preview(){
+ if(s.mode==='uno'){
+  panel('preview','Uno','<div class="fan">'+[7,46,69,96,103,107].map(c=>'<img alt="'+cardName(c)+'" src="'+unoFace(c).image.toDataURL()+'">').join('')+'</div><p>Aynı renkte ya da aynı işarette kart at, elini ilk bitiren turu alır. Uyan kartın yoksa ortadaki desteden çek.</p><p>+2 ve +4 yiyen kartları çeker, sırasını kaybeder. Tek kartın kalırken <b>UNO!</b> demezsen yakalanıp 2 kart çekersin.</p>')
+  action('content','Masaya dön',close,'teal');return
+ }
  const deck=stage.deck
- panel('preview',modes[s.mode],'<p>'+(s.mode==='celebs'?'48 isimden her tur 24 kart seçilir. Her kategoriden altı kart gelir.':s.mode==='animals'?'24 hayvan kartı her tur yeniden karıştırılır.':'Bu masanın 24 özel kartı.')+'</p><div id="album"></div>')
+ panel('preview',modes[s.mode],'<p>'+(s.mode==='celebs'?'48 isimden her tur 24 kart seçilir. Her kategoriden altı kart gelir.':s.mode==='animals'?'24 hayvan kartı her tur yeniden karıştırılır.':'Bu masanın 24 özel kartı.')+(s.mode==='celebs'?' <a href="./fotograflar.html" target="_blank" rel="noopener">Fotoğraf kaynakları</a>':'')+'</p><div id="album"></div>')
  for(const i of ids){
   const card=document.createElement('img')
   card.alt=deck.names[i];card.title=card.alt;card.src=deck.images[i].image.toDataURL()
@@ -69,10 +75,42 @@ function preview(){
  }
  action('content','Masaya dön',close,'teal')
 }
+function drawUno(i,me){
+ const u=s.uno,turn=s.turn===i,other=s.people[s.turn],open=u.open!=null&&u.open!==i?s.people[u.open]:null
+ $('title').textContent=turn&&me.sit?(u.drawn!=null?'Çektiğini oyna ya da pas geç':u.hand.some(c=>playable(u,c))?'Sıra sende':'Uyan kart yok, desteden çek'):other.name+' oynuyor'
+ $('status').textContent=dots[u.color]+' '+colorNames[u.color]+seated(s).filter(k=>k!==i).map(k=>'  ·  '+s.people[k].name+' '+u.counts[k]).join('')
+ if(['reply','guess','ask','result'].includes(modal)||modal==='color'&&!turn)close()
+ if(!me.sit){
+  const full=seated(s).length>3;$('hint').textContent='Ayakta izliyorsun  ·  '+(full?'Masa dolu':'Boş koltuk var, oturup katılabilirsin')
+  if(!full)action('actions','Masaya otur',seat,'gold','home')
+  action('extras','Oyuncular',players);return
+ }
+ if(me.up)$('hint').textContent='Elin masada duruyor  ·  Dönmek için Masaya dön'
+ if(u.drawn!=null)action('actions','Pas',()=>send('pass'),'','skip',!turn);else action('actions','Kart çek',()=>send('draw'),'teal','book',!turn)
+ action('actions','UNO!',()=>send('uno'),'gold','',u.said[i]||!(u.hand.length===1||turn&&u.hand.length===2))
+ if(open)action('actions',open.name+' UNO demedi!',()=>send('catch'),'gold')
+ if(me.up)action('extras','Masaya dön',seat,'gold','home');else action('extras','Kalk',seat)
+}
+function unoPick(k){
+ const u=s.uno;if(!u||s.turn!==s.you){notify('Şu an sıra sende değil.');return}
+ if(k===24){if(u.drawn!=null)notify('Çektiğin kartı oyna veya pas geç.');else{sound(300);send('draw')}return}
+ const id=slots(u).get(k);if(id==null)return
+ if(!playable(u,id)){sound(170);notify(u.drawn!=null?'Yalnızca çektiğin kartı oynayabilirsin.':'Bu kart uymuyor.');return}
+ if(face(id)[0]<4){send('card',{id});return}
+ panel('color','Hangi renk?','<div class="flex colors" id="answers"></div>')
+ colorNames.forEach((n,c)=>action('answers',n,()=>{close();send('card',{id,color:c})},'c'+c))
+}
+function unoBot(){
+ const g=local,run=a=>{try{apply(local,1,{...a,step:local.step})}catch{return};receive(view(local,0));if(a.type!=='uno')bot()}
+ const go=(ms,fn)=>{botTimer=setTimeout(()=>{if(local===g&&g.phase==='play')fn()},ms)},u=g.uno
+ if(g.turn===1)go(u.drawn!=null?750:1300+Math.random()*900,()=>{if(u.hands[1].length===2&&!u.said[1]&&Math.random()<.8)run({type:'uno'});run(botMove(g,1))})
+ else if(u.open===0)go(2600,()=>run({type:'catch'}))
+}
 function draw(){
  const i=s.you,me=s.people[i],list=active(s),host=s.host===i,alone=list.length===1,turn=s.turn===i&&!s.pending,other=s.people[s.turn],lobby=s.phase==='lobby',sitting=seated(s),full=sitting.length>3
  if(!turn||lobby||s.phase==='done')guessing=false
  $('modebar').hidden=!lobby
+ $('app').classList.toggle('uno',s.mode==='uno'&&!lobby)
  for(const k of Object.keys(modes)){
   const selected=(s.mode||'animals')===k
   $(k).disabled=!host;$(k).classList.toggle('selected',selected)
@@ -94,6 +132,7 @@ function draw(){
   if(alone&&me.sit)action('extras','Kalk',seat)
   else action('extras','Oyuncular',players)
   if(['reply','guess','ask','result'].includes(modal))close()
+ }else if(s.phase==='play'&&s.mode==='uno'){drawUno(i,me)
  }else if(s.phase==='play'){
   const answering=s.pending?.to===i
   $('title').textContent=guessing?(s.mode==='celebs'?'Hangi ünlüsün?':s.mode&&s.mode!=='animals'?'Hangi karaktersin?':'Hangi hayvansın?'):s.pending?(answering?'Sana bir soru var':s.people[s.pending.to].name+' yanıtlıyor'):turn?'Sıra sende':other.name+' düşünüyor'
@@ -135,8 +174,8 @@ function receive(g,force=false){
    else notify(a.name+' · '+a.text)
   }
   if(s.step!==old.step&&s.turn===i)sound(638)
-  if(s.history.length>old.history.length){
-   const r=s.history.at(-1)
+  const r=s.history.at(-1)
+  if(r&&(r.n??s.history.length)!==(old.history.at(-1)?.n??old.history.length)&&!(s.mode==='uno'&&r.i===i&&!r.text.includes('unuttu'))){
    notify(s.people[r.i]?.name+' · '+r.text+' '+(r.reply||''),3400)
   }
   if(old.phase!==s.phase&&s.phase==='play')close()
@@ -158,7 +197,7 @@ function send(type,data={}){
    apply(local,0,a)
    if(type==='lobby')return home()
    receive(view(local,0))
-   if(['ask','reply','guess','pass','ready'].includes(type))bot()
+   if(['ask','reply','guess','pass','ready','card','draw','uno','catch','sit'].includes(type))bot()
   }catch(e){notify(e.message)}
  }else if(live)transmit(a)
  else notify('Bağlantı yeniden kuruluyor…')
@@ -195,6 +234,7 @@ function solo(){
 function bot(){
  clearTimeout(botTimer)
  if(!local||local.phase!=='play')return
+ if(local.mode==='uno'){unoBot();return}
  const current=local
  const wait=(ms,fn)=>{botTimer=setTimeout(()=>{if(local===current&&local.phase==='play')fn()},ms)}
  const run=(type,a={})=>{apply(local,1,{type,step:local.step,...a});receive(view(local,0))}
@@ -226,6 +266,7 @@ function bot(){
  }
 }
 function pick(id){
+ if(s.mode==='uno'){unoPick(id);return}
  const down=s.people[s.you].closed.includes(id)
  if(!guessing||down){send('flip',{id,down:!down});return}
  panel('guess','Kartın bu mu?',showFace(id)+'<p>Yanlış tahminde sıra diğer oyuncuya geçer.</p>')
@@ -279,7 +320,7 @@ function players(){
  const animals=namesFor(s)
  panel('players','Kulübedekiler',active(s).map(i=>{
   let p=s.people[i]
-  return '<div class="row"><span><i style="background:'+colors[i%colors.length]+'"></i>'+esc(p.name)+(s.you===i?' (sen)':'')+'</span><small>'+(!p.online?'Bağlantı yok':s.phase==='lobby'?(p.sit?'Masada':'Geziyor'):!p.sit?'Ayakta izliyor':animals[p.secret]?animals[p.secret]+' · '+p.score+' puan':p.score+' puan')+'</small></div>'
+  return '<div class="row"><span><i style="background:'+colors[i%colors.length]+'"></i>'+esc(p.name)+(s.you===i?' (sen)':'')+'</span><small>'+(!p.online?'Bağlantı yok':s.phase==='lobby'?(p.sit?'Masada':'Geziyor'):!p.sit?'Ayakta izliyor':s.uno?.counts[i]!=null?s.uno.counts[i]+' kart · '+p.score+' puan':animals[p.secret]?animals[p.secret]+' · '+p.score+' puan':p.score+' puan')+'</small></div>'
  }).join('')+'<form class="flex" id="rename"><input id="nick" maxlength="16" aria-label="Adın" value="'+esc(name)+'"><button>Kaydet</button></form>')
  $('rename').onsubmit=e=>{e.preventDefault();saveName($('nick').value);close();send('name',{name});if(local&&online)transmit({type:'name',name})}
  action('content','Kıyafet marketi',market,'gold')
@@ -347,7 +388,7 @@ function connect(){
    if(local?.people[1]?.bot){close();notify('Arkadaşın geldi! Lobiye dönüldü.')}
    clearTimeout(botTimer);clearTimeout(foldTimer);local=null
    receive(online,first)
-   if(fresh){fresh=false;if(ozel.pool&&online.phase==='lobby')setTimeout(()=>setDeck(ozel.deal()))}
+   if(fresh){fresh=false;if(ozel.pool&&online.phase==='lobby'&&!['uno','celebs'].includes(online.mode))setTimeout(()=>setDeck(ozel.deal()))}
   }
   if(a.type==='move'&&!local&&online?.people[a.index])Object.assign(online.people[a.index],a)
  }
@@ -361,10 +402,11 @@ function connect(){
 }
 function bind(){
  $('club').onclick=players;$('invite').onclick=invitation;$('chat').onclick=chat
- for(const mode of ['animals','celebs'])$(mode).onclick=()=>{if(s.mode!==mode){sound(445);send('mode',{mode})}}
+ for(const mode of ['animals','celebs','uno'])$(mode).onclick=()=>{if(s.mode!==mode){sound(445);send('mode',{mode})}}
  $('animals').innerHTML=icon('paw')+modes.animals
  $('celebs').innerHTML='<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 1l3.3 7 7.7 1-5.6 5.5 1.4 7.6-6.8-3.6-6.8 3.6 1.4-7.6L1 9l7.7-1Z"/></svg>'+modes.celebs
  $('custom').innerHTML='<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M14 1L3 14h8l-2 9 12-14h-8Z"/></svg>'+modes.custom
+ $('uno').innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="5" width="11" height="16" rx="2" fill="#df3d35" stroke="#fff" transform="rotate(-14 7 13)"/><rect x="10" y="4" width="11" height="16" rx="2" fill="#2b78cf" stroke="#fff" transform="rotate(12 16 12)"/></svg>'+modes.uno
  $('preview').innerHTML=icon('search')
  $('preview').onclick=preview
 
@@ -380,7 +422,7 @@ function bind(){
  window.addEventListener('keydown',e=>{
   if(e.repeat)return
   const digit=/^(?:Digit|Numpad)([1-4])$/.exec(e.code)?.[1]
-  if(!$('panel').hidden){if(digit&&modal==='reply')$('answers').children[digit-1]?.click();if(e.code==='Escape'&&!$('exit').hidden)close();return}
+  if(!$('panel').hidden){if(digit&&(modal==='reply'||modal==='color'))$('answers').children[digit-1]?.click();if(e.code==='Escape'&&!$('exit').hidden)close();return}
   if(digit)(digit==='4'?$('extras').children[0]:$('actions').children[digit-1])?.click()
   if(e.code==='KeyE')stage.slap()
   if(e.code==='KeyQ')stage.slap('kiss')

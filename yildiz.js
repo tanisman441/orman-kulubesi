@@ -22,9 +22,18 @@ export function starBack(){
   star(g,64,76,44)
  })
 }
+// unlu/foto.jpg: 8 sütunlu tek resim, sıra unluler.js'teki isim sırası. Kaynaklar ve lisanslar: fotograflar.html
+const order=groups.flatMap(([,...n])=>n),none=['Cem Karaca', 'Naim Süleymanoğlu', 'Şahan Gökbakar', 'Kemal Sunal', 'Yasemin Sakallıoğlu', 'Doğu Demirkol', 'Ali Sunal']
+let sheet=null
+const waiting=[]
+function photo(name,paint){
+ if(none.includes(name))return
+ if(!sheet){sheet=new Image();sheet.onload=()=>waiting.splice(0).forEach(f=>f());sheet.src='./unlu/foto.jpg?v=1'}
+ const go=()=>paint(order.indexOf(name));if(sheet.complete&&sheet.naturalWidth)go();else waiting.push(go)
+}
 export function starCard(name){
  const k=category(name),[light,dark,path]=themes[k]
- return tex(256,306,g=>{
+ const card=tex(256,306,g=>{
   const wash=g.createLinearGradient(30,0,224,286)
   wash.addColorStop(0,light);wash.addColorStop(1,dark)
   g.fillStyle=wash;g.fillRect(0,0,256,306)
@@ -50,4 +59,12 @@ export function starCard(name){
   g.fillStyle='#fff1c5';g.font='bold 25px "Trebuchet MS",Arial,sans-serif'
   g.fillText(groups[k][0].toLocaleUpperCase('tr'),128,278,216)
  })
+ photo(name,i=>{
+  const g=card.image.getContext('2d');g.setTransform(1,0,0,1,0,0)
+  g.drawImage(sheet,i%8*256,Math.floor(i/8)*240,256,240,5,5,246,231)
+  g.fillStyle=dark;g.fillRect(5,234,246,67);g.strokeStyle='#f7b450';g.lineWidth=6;g.strokeRect(5,5,246,296);g.lineWidth=3;g.beginPath();g.moveTo(5,235);g.lineTo(251,235);g.stroke()
+  g.fillStyle='#fff3d1';g.textAlign='center';g.textBaseline='middle';let size=42;do g.font='900 '+size--+'px "Trebuchet MS",Arial,sans-serif';while(size>24&&g.measureText(name).width>230)
+  g.fillText(name,128,269,232);card.needsUpdate=true
+ })
+ return card
 }

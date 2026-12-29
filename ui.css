@@ -108,3 +108,8 @@ kbd{font:inherit;font-size:.72em;min-width:1.5em;padding:.12em .3em;border-radiu
 #content .shelf button.swatch{width:2em;height:2em;min-height:0;padding:0;border-radius:50%}
 #content .shelf button.on{border-color:#2a1710;box-shadow:0 0 0 .16em #ffbd52}
 #hint{width:max-content;max-width:94%}#hover{bottom:20%}
+#modebar #uno.selected{background:linear-gradient(#cfe4ff,#6aa8ea);color:#12305a}
+.fan{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:.35em}#content .fan img{width:100%;height:auto;display:block;transform:none}
+#content .colors button{color:#fff;text-shadow:0 1px 2px #0008}#content .colors .c0{background:#df3d35}#content .colors .c1{background:#d99a0c}#content .colors .c2{background:#3fa046}#content .colors .c3{background:#2b78cf}
+#content .colors{display:grid;grid-template-columns:1fr 1fr;gap:.5em}#content .colors button{margin:0;width:auto}
+#app.uno #hover{bottom:auto;top:23%}

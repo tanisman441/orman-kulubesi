@@ -1,4 +1,5 @@
 import {cleanLook} from './kiyafet.js'
+import {dealUno,joinUno,playUno,unoView} from './uno.js'
 import {dealStars,shuffle,starQuestions} from './unluler.js'
 export const animals='Kaplan Fil Tavşan Kurbağa Aslan Panda Civciv Tilki Domuz Koala Zürafa Penguen Ayı Timsah Kedi Maymun İnek Fare Köpek Baykuş Arı Koyun Geyik Balık'.split(' ')
 
@@ -77,7 +78,7 @@ function sitDown(g,p){ // en yakın boş koltuk
 }
 export function reset(g){
  if(g.mode==='celebs')deal(g)
- g.phase='lobby';g.pending=null;g.step++;g.round=1;g.winner=null;g.history=[]
+ g.phase='lobby';g.pending=null;g.step++;g.round=1;g.winner=null;g.history=[];delete g.uno
  for(let p of g.people)if(p){p.sit=p.bot;p.up=false;if(!p.bot)p.seat=null;p.closed=[];p.ready=false;p.score=0;delete p.secret}
 }
 export function leave(g,i){
@@ -87,7 +88,7 @@ export function leave(g,i){
  if(g.phase!=='lobby'&&played)reset(g)
 }
 export function view(g,i){
- return {...g,you:i,people:g.people.map((p,n)=>{if(!p)return null
+ return {...g,you:i,...(g.uno?{uno:unoView(g,i)}:{}),people:g.people.map((p,n)=>{if(!p)return null
  const {secret,...copy}=p
  if(i!==n||g.phase==='done')copy.secret=secret
  return copy})}
@@ -98,14 +99,15 @@ function start(g){
  g.turn=list[(g.round-1)%list.length];g.phase='play';g.people.forEach(q=>{if(q&&!q.sit)delete q.secret});g.pending=null;g.history=[];g.winner=null
  for(let i of list){
   let p=g.people[i]
-  p.secret=deck.splice(Math.floor(Math.random()*deck.length),1)[0]
+  if(g.mode==='uno')delete p.secret;else p.secret=deck.splice(Math.floor(Math.random()*deck.length),1)[0]
   p.closed=[];p.ready=p.bot;p.up=false;p.rest=-1
  }
+ if(g.mode==='uno')dealUno(g,list);else delete g.uno
  g.step++
 }
 const fail=msg=>{throw Error(msg)}
 function next(g){let l=players(g);return l[(l.indexOf(g.turn)+1)%l.length]}
-function note(g,item){g.history.push(item);if(g.history.length>64)g.history.shift()}
+function note(g,item){item.n=++g.notes||(g.notes=1);g.history.push(item);if(g.history.length>64)g.history.shift()}
 export function apply(g,i,a){
  const p=g.people[i],id=a.id,type=a.type
  if(!p)fail('Oyuncu bulunamadı.')
@@ -127,7 +129,7 @@ export function apply(g,i,a){
   if(type==='sit'){if(p.sit){p.sit=false;p.seat=null}else sitDown(g,p);return}
   if(type==='mode'){
    if(i!==g.host)fail('Desteyi oda sahibi seçer.')
-   if(!['animals','celebs'].includes(a.mode))fail('Geçersiz oyun modu.')
+   if(!['animals','celebs','uno'].includes(a.mode))fail('Geçersiz oyun modu.')
    if(g.mode!==a.mode){
     g.mode=a.mode;delete g.names;delete g.qs
     if(g.mode==='celebs')deal(g)
@@ -147,7 +149,8 @@ export function apply(g,i,a){
  if(type==='sit'){ // oyun sürerken: masadaki kalkıp dolaşır (eli durur), boş koltuğa oturan oyuna katılır
   if(p.sit){p.up=!p.up;p.rest=-1;return}
   sitDown(g,p);p.score=0
-  if(g.phase==='play'){const left=ids.filter(k=>!g.people.some(q=>q&&q.secret===k));p.secret=left[Math.floor(Math.random()*left.length)]}
+  if(g.mode==='uno'){if(g.phase==='play')joinUno(g,i)}
+  else if(g.phase==='play'){const left=ids.filter(k=>!g.people.some(q=>q&&q.secret===k));p.secret=left[Math.floor(Math.random()*left.length)]}
   return
  }
  if(!p.sit)fail('Ayakta izliyorsun. Boş koltuk varsa oturup katılabilirsin.')
@@ -160,6 +163,7 @@ export function apply(g,i,a){
   }
   return
  }
+ if(g.mode==='uno'){playUno(g,i,a,note);return}
  if(type==='flip'&&ids.includes(id)){
   p.closed=p.closed.filter(k=>k!==id);if(a.down)p.closed.push(id);return
  }
