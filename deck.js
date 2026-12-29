@@ -1,5 +1,6 @@
 import {T,PI,TAU,cos,sin,tex,group,box,egg,cyl,ring,bar,line,plane,ao,batch,mat} from './art.js'
 import {animals,ids,angles,colors} from './rules.js'
+import {starCard,starBack} from './yildiz.js'
 import {chair} from './room.js'
 const ink='#432719',cream='#ffedc3',gold='#e0a143',walnut='@#63301e',oak='@#b25f2d'
 const palette=['#ef973c','#94b6bf','#fff8ee','#88bf52','#f7b13d','#fffdf2','#ffd650','#e97a33','#ffad9e','#98a6b0','#fabc51','#303641','#b97840','#6db976','#faad58','#a8663f','#fff9e7','#adadba','#d99851','#af6837','#ffd13a','#fff9e8','#c9884d','#51baca']
@@ -96,14 +97,22 @@ export function makeDeck(){
   g.strokeStyle='#c98a2c';g.lineWidth=6;g.strokeRect(3,3,250,300);g.fillStyle='#2c1c4d';g.fillRect(6,255,244,45)
   g.fillStyle='#ffe6a3';g.textAlign='center';g.font='bold 32px "Trebuchet MS",Arial';g.fillText(ownNames[i]||'',128,289,234);t.needsUpdate=true
  }
- let last='animals',ownNames=[]
+ const stars=new Map(),starReverse=starBack()
+ let last='',ownNames=[]
  return {images,fronts,back,names:animals,picture(i,src){const m=new Image();m.onload=()=>{pics[i]=m;paint(i)};m.src=src},select(mode='animals',names){
   if(mode==='custom'){
    const k=names.join();if(k===last)return;last=k;ownNames=this.names=names;back.map=backs[1]
    ids.forEach(i=>{paint(i);images[i]=own[i];fronts[i].map=own[i]});return
   }
-  if(last==='animals')return;last='animals';this.names=animals
-  back.map=backs[0];ids.forEach(i=>{images[i]=animal[i];fronts[i].map=animal[i]})
+  const next=names||animals,key=mode+'|'+next.join('|')
+  if(key===last)return
+  last=key;this.names=next
+  back.map=mode==='celebs'?starReverse:backs[0]
+  next.forEach((name,i)=>{
+   if(mode==='celebs'&&!stars.has(name))stars.set(name,starCard(name))
+   const texture=mode==='celebs'?stars.get(name):animal[animals.indexOf(name)]
+   images[i]=fronts[i].map=texture
+  })
  }}
 }
 export function board(root,deck,index){

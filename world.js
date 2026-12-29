@@ -217,8 +217,8 @@ export function world({state,send,pick,seat,act,sound}){
    const a=findItem();aimItem=mine()<0?a:-1
    $('hover').textContent=mine()>=0?'Tıkla, fırlat':aimItem>=0?kinds[aimItem]+' · tıkla, al':hover>=0?deck.names[hover]:''
   }
- { // kahraman kartını yakından göster
-   const on=hover>=0&&g.mode&&g.mode!=='animals'&&g.phase==='play'&&!modal?hover:-1
+ { // kartı yakından göster
+   const on=hover>=0&&g.phase==='play'&&!modal?hover:-1
    if(on!==shown){shown=on;$('lens').hidden=on<0;if(on>=0){$('lens').innerHTML='<img alt="" src="'+deck.images[on].image.toDataURL()+'">';$('lens').className=on%8<4?'right':''}}
   }
   ghost.hurt=Math.max(0,ghost.hurt-dt)
@@ -300,3 +300,4 @@ export function world({state,send,pick,seat,act,sound}){
  requestAnimationFrame(frame)
  return {sync,deck,fx,slap,lock,unlock}
 }
+
