@@ -1,7 +1,8 @@
 import {world} from './world.js'
 import {roomState,enter,apply,moving,active,view,namesFor,questionsFor,colors,answer,ids,clean} from './rules.js'
 import {icon} from './icons.js'
-import {link,closeRoom} from './baglanti.js'
+import {link,closeRoom,setDeck} from './baglanti.js'
+import * as ozel from './ozel.js'
 import {play,tidy,upgrade} from './saka.js'
 const $=id=>document.getElementById(id)
 const esc=v=>String(v??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
@@ -48,7 +49,7 @@ function draw(){
  const i=s.you,me=s.people[i],list=active(s),host=s.host===i,alone=list.length===1,turn=s.turn===i&&!s.pending,other=s.people[s.turn],lobby=s.phase==='lobby'
  if(!turn||lobby||s.phase==='done')guessing=false
  $('modebar').hidden=!lobby
- for(const k of ['animals','heroes']){$(k).disabled=!host;$(k).classList.toggle('selected',(s.mode||'animals')===k)}
+ for(const k of ['animals','heroes','custom']){$(k).disabled=!host;$(k).classList.toggle('selected',(s.mode||'animals')===k)}
  $('club').innerHTML=icon('paw')+(lobby?list.length+' / 4':s.round+'. Tur  ·  '+me.score+' puan')
  $('invite').innerHTML=icon('user')+'Davet et'
  $('chat').innerHTML=icon('chat')+'<span>Sohbet</span>'
@@ -66,7 +67,7 @@ function draw(){
   if(['reply','guess','ask','result'].includes(modal))close()
  }else if(s.phase==='play'){
   const answering=s.pending?.to===i
-  $('title').textContent=guessing?(s.mode==='heroes'?'Hangi kahramansın?':'Hangi hayvansın?'):s.pending?(answering?'Sana bir soru var':s.people[s.pending.to].name+' yanıtlıyor'):turn?'Sıra sende':other.name+' düşünüyor'
+  $('title').textContent=guessing?(s.mode&&s.mode!=='animals'?'Hangi karaktersin?':'Hangi hayvansın?'):s.pending?(answering?'Sana bir soru var':s.people[s.pending.to].name+' yanıtlıyor'):turn?'Sıra sende':other.name+' düşünüyor'
   let recent=s.history.at(-1)
   let status=guessing?'Tahmin etmek için bir karta dokun':s.pending?s.pending.text:recent?recent.text+' '+(recent.reply||''):turn?'Soru sor veya tahmin et':'Kartlarına dokunarak ele'
   $('status').textContent=status.length>56?status.slice(0,55)+'…':status
@@ -135,10 +136,10 @@ function motion(a){
 function home(){
  clearTimeout(botTimer);clearTimeout(foldTimer);close();guessing=false
  if(online){local=null;receive(online,true)}
- else{local=roomState(preferred);enter(local,name);receive(view(local,0),true)}
+ else{local=roomState(preferred==='custom'?'animals':preferred);enter(local,name);receive(view(local,0),true)}
 }
 function solo(){
- clearTimeout(botTimer);clearTimeout(foldTimer);local=roomState(preferred);enter(local,name);enter(local,'Fındık',true)
+ clearTimeout(botTimer);clearTimeout(foldTimer);local=Object.assign(roomState(preferred),s.mode==='custom'?{names:s.names,qs:s.qs}:{});enter(local,name);enter(local,'Fındık',true)
  apply(local,0,{type:'sit'});apply(local,0,{type:'start'})
  local.people[0].score=0;close();sound();receive(view(local,0))
 }
@@ -185,9 +186,9 @@ function ask(){
  guessing=false;draw()
  const qs=questionsFor(s)
  const used=new Set(s.history.filter(h=>h.i===s.you).map(h=>h.q))
- panel('ask','Bir soru sor',(local?'<p>Fındık için bir soru seç.</p>':'<form class="flex" id="custom"><input maxlength="115" required id="q" placeholder="Kendi sorunu yaz…" autocomplete="off"><button class="teal">Sor</button></form>')+'<div id="qs" class="list"></div>')
+ panel('ask','Bir soru sor',(local?'<p>Fındık için bir soru seç.</p>':'<form class="flex" id="ownq"><input maxlength="115" required id="q" placeholder="Kendi sorunu yaz…" autocomplete="off"><button class="teal">Sor</button></form>')+'<div id="qs" class="list"></div>')
  for(let [id,q] of qs.entries())action('qs',q[0]+(used.has(id)?' ✓':''),()=>{close();send('ask',{id})})
- if($('custom'))$('custom').onsubmit=e=>{e.preventDefault();let text=clean($('q').value,115);if(text){close();send('ask',{text})}}
+ if($('ownq'))$('ownq').onsubmit=e=>{e.preventDefault();let text=clean($('q').value,115);if(text){close();send('ask',{text})}}
 }
 function reply(){
  const b=s.pending
@@ -203,6 +204,15 @@ function result(){
 }
 function saveName(v){
  name=clean(v)||'Misafir';try{localStorage.setItem('orman-name',name)}catch{}
+}
+function useOwn(){close();if(!setDeck(ozel.deal()))notify('Oda hazırlanıyor, birazdan tekrar dene.')}
+function ownCards(){
+ panel('own','Kendi kartlarım','<p>Bilgisayarından en az 24 resim seç. Dosyanın adı kartın adı olur. Klasörü açıp Ctrl+A ile hepsini seçebilirsin.</p><input type="file" id="files" multiple accept="image/*,.txt"><p id="fileState">'+(ozel.pool?ozel.pool.cards.length+' kartın hazır.':'')+'</p><p>Resimler siteye yüklenmez, yalnızca bu odadaki arkadaşlarına gider.</p>')
+ if(ozel.pool)action('content','Bu kartlarla oyna',useOwn,'gold')
+ $('files').onchange=async e=>{
+  $('fileState').textContent='Kartlar hazırlanıyor…'
+  try{await ozel.read(e.target.files);useOwn()}catch(x){if($('fileState'))$('fileState').textContent=x.message}
+ }
 }
 function players(){
  const animals=namesFor(s)
@@ -251,6 +261,7 @@ function connect(){
  ws.onmessage=e=>{
   let a=JSON.parse(e.data)
   if(a.type==='ping')return
+  if(a.type==='deck'){if(Number.isInteger(a.i)&&a.i>=0&&a.i<24&&ozel.goodPic(a.pic))stage.deck.picture(a.i,a.pic);return}
   if(a.type==='fx'){if(!local&&online)effect(a);return}
   if(a.type==='gone'){manual=true;ws.close();panel('error','Kulübe kapandı','<p>Davet eden kişi odadan ayrıldı.</p>',true);action('content','Yeni lobi aç',()=>location.replace(location.pathname));return}
   if(a.type==='error'){
@@ -287,12 +298,13 @@ function connect(){
 function bind(){
  $('club').onclick=players;$('invite').onclick=invitation;$('chat').onclick=chat
  for(const k of ['animals','heroes'])$(k).onclick=()=>send('mode',{mode:k})
+ $('custom').onclick=ownCards
  $('slap').onclick=()=>stage.slap()
  $('wave').onclick=()=>send('wave');$('sound').onclick=()=>{audio=!audio;sound();draw()}
  $('screen').onclick=async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen()}catch{notify('Tam ekran için F11 tuşunu kullan.')}}
  $('book').onclick=()=>panel('book','Tur geçmişi','<div class="list">'+(s.history.slice().reverse().map(h=>'<div><small>'+esc(s.people[h.i]?.name)+'</small><br>'+esc(h.text)+' <b>'+esc(h.reply||'')+'</b></div>').join('')||'<p>Henüz hamle yok.</p>')+'</div>')
  $('help').onclick=()=>{
-  panel('help','Ben Kimim?','<div class="list"><div><b>Bak</b> Ekrana bir kez tıkla, sonra fareyi oynatman yeter. Esc fareyi geri verir. Telefonda sürükle.</div><div><b>Yürü</b> WASD veya sol çubuk. R ile otur, kalk.</div><div><b>E ile tokat</b> at, uyuyanı dürt. Üst üste yedikçe yüzü yavaşça morarır, sonra kendiliğinden geçer.</div><div><b>Fırlat</b> Masadaki veya yerdeki eşyaya tıkla, al. Bir daha tıkla, baktığın yere fırlat.</div><div><b>Düğmeler</b> 1, 2, 3 ve 4 tuşlarıyla da çalışır.</div><div><b>Davet et</b> ile bağlantıyı paylaş. İsim değiştirmek için sol üstteki patiye dokun. Herkes oturunca oda sahibi başlatır.</div><div><b>Alnındaki kartı bul.</b> Desteyi lobide oda sahibi seçer: Hayvanlar ya da Süper Kahraman. Başkalarının kartlarını görürsün. Masayı sürükleyerek yanlara bakabilirsin.</div><div>Bir soru sor. Sıradaki oyuncu sana cevap verir ve sıra ona geçer. Kartları dokunarak kapat veya tekrar aç.</div><div><b>Pas</b> ile sıranı ver. Tahmin etmek için Tahmin et düğmesine ve bir karta dokun. Yanlış tahmin sıranı bitirir. İki tur kazanan maçı alır.</div><div>T ile sohbet et, F ile el salla. Geçmiş için kitap simgesini kullan.</div></div>')
+  panel('help','Ben Kimim?','<div class="list"><div><b>Bak</b> Ekrana bir kez tıkla, sonra fareyi oynatman yeter. Esc fareyi geri verir. Telefonda sürükle.</div><div><b>Yürü</b> WASD veya sol çubuk. R ile otur, kalk.</div><div><b>E ile tokat</b> at, uyuyanı dürt. Üst üste yedikçe yüzü yavaşça morarır, sonra kendiliğinden geçer.</div><div><b>Fırlat</b> Masadaki veya yerdeki eşyaya tıkla, al. Bir daha tıkla, baktığın yere fırlat.</div><div><b>Düğmeler</b> 1, 2, 3 ve 4 tuşlarıyla da çalışır.</div><div><b>Davet et</b> ile bağlantıyı paylaş. İsim değiştirmek için sol üstteki patiye dokun. Herkes oturunca oda sahibi başlatır.</div><div><b>Alnındaki kartı bul.</b> Desteyi lobide oda sahibi seçer: Hayvanlar, Süper Kahraman ya da kendi kartların. Başkalarının kartlarını görürsün. Masayı sürükleyerek yanlara bakabilirsin.</div><div>Bir soru sor. Sıradaki oyuncu sana cevap verir ve sıra ona geçer. Kartları dokunarak kapat veya tekrar aç.</div><div><b>Pas</b> ile sıranı ver. Tahmin etmek için Tahmin et düğmesine ve bir karta dokun. Yanlış tahmin sıranı bitirir. İki tur kazanan maçı alır.</div><div>T ile sohbet et, F ile el salla. Geçmiş için kitap simgesini kullan.</div></div>')
   action('content','Anladım',close,'teal')
  }
  window.addEventListener('keydown',e=>{

@@ -98,8 +98,19 @@ export function makeDeck(){
   g.fillStyle='#2c1c4d';g.fillRect(6,254,244,46);g.fillStyle='#ffe6a3';g.textAlign='center';g.font='bold 34px "Trebuchet MS",Arial';g.fillText(heroes[i],128,289,232);t.needsUpdate=true
  })
  sheet.src='./kahraman.jpg'
- let last='animals'
- return {images,fronts,back,names:animals,select(mode='animals'){
+ const own=heroes.map(()=>tex(256,306,g=>{g.fillStyle='#2c1c4d';g.fillRect(0,0,256,306)})),pics=[]
+ function paint(i){
+  const t=own[i],g=t.image.getContext('2d');g.fillStyle='#2c1c4d';g.fillRect(0,0,256,306)
+  if(pics[i])g.drawImage(pics[i],6,6,244,249)
+  g.strokeStyle='#c98a2c';g.lineWidth=6;g.strokeRect(3,3,250,300);g.fillStyle='#2c1c4d';g.fillRect(6,255,244,45)
+  g.fillStyle='#ffe6a3';g.textAlign='center';g.font='bold 32px "Trebuchet MS",Arial';g.fillText(ownNames[i]||'',128,289,234);t.needsUpdate=true
+ }
+ let last='animals',ownNames=[]
+ return {images,fronts,back,names:animals,picture(i,src){const m=new Image();m.onload=()=>{pics[i]=m;paint(i)};m.src=src},select(mode='animals',names){
+  if(mode==='custom'){
+   const k=names.join();if(k===last)return;last=k;ownNames=this.names=names;back.map=backs[1]
+   ids.forEach(i=>{paint(i);images[i]=own[i];fronts[i].map=own[i]});return
+  }
   if(mode===last)return;last=mode;const h=mode==='heroes';this.names=h?heroes:animals
   back.map=backs[+h];ids.forEach(i=>{images[i]=h?hero[i]:animal[i];fronts[i].map=images[i]})
  }}

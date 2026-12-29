@@ -175,7 +175,7 @@ export function world({state,send,pick,seat,act,sound}){
  window.addEventListener('blur',()=>{keys.clear();drag=null;joypad.onpointerup()})
  function sync(g,force=false){
   const i=g.you,p=g.people[i]
-  deck.select(g.mode)
+  deck.select(g.mode,g.names)
   if(i!==viewID||force){
    x=p.x;z=p.z;yaw=Math.atan2(x,z);pitch=-.135;camYaw=yaw;camPos.set(x,1.74,z)
    viewID=i;just=true
@@ -212,7 +212,7 @@ export function world({state,send,pick,seat,act,sound}){
    $('hover').textContent=mine()>=0?'Tıkla, fırlat':aimItem>=0?kinds[aimItem]+' · tıkla, al':hover>=0?deck.names[hover]:''
   }
  { // kahraman kartını yakından göster
-   const on=hover>=0&&g.mode==='heroes'&&g.phase==='play'&&!modal?hover:-1
+   const on=hover>=0&&g.mode&&g.mode!=='animals'&&g.phase==='play'&&!modal?hover:-1
    if(on!==shown){shown=on;$('lens').hidden=on<0;if(on>=0){$('lens').innerHTML='<img alt="" src="'+deck.images[on].image.toDataURL()+'">';$('lens').className=on%8<4?'right':''}}
   }
   ghost.hurt=Math.max(0,ghost.hurt-dt)

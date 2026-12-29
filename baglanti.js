@@ -6,6 +6,12 @@ const PRE='orman-kulubesi-tr1-',key=()=>[...crypto.getRandomValues(new Uint8Arra
 const read=k=>{try{return sessionStorage.getItem(k)}catch{return null}}
 const home=location.origin+location.pathname.replace(/index\.html$/,'').replace(/\/$/,'')
 let room=null
+export function setDeck(d){ // yalnızca odayı açan, lobideyken
+ if(!room||room.g.phase!=='lobby')return false
+ Object.assign(room.g,{mode:'custom',names:d.names,qs:d.qs});room.g.step++;room.pics=d.pics
+ try{sessionStorage.setItem('orman-resimler',JSON.stringify(d.pics))}catch{}
+ room.peers.forEach(w=>w&&room.deck(w));room.sync();return true
+}
 export const hosting=code=>!code||!!room||!!read('orman-oda-'+code)
 export const closeRoom=()=>{if(!room)return false;for(const w of room.links)w.send('{"type":"gone"}');try{sessionStorage.removeItem('orman-oda-'+room.code)}catch{}return true}
 
@@ -13,6 +19,8 @@ function openRoom(code){
  let old=null;try{old=JSON.parse(read('orman-oda-'+code))}catch{}
  const r={g:old?.g||roomState(),code:old?code:key(),keys:old?.keys||[],peers:[],cleanup:[],links:new Set(),invite:''}
  upgrade(r.g)
+ if(r.g.mode==='custom')try{r.pics=JSON.parse(read('orman-resimler'))}catch{}
+ r.deck=w=>{if(r.g.mode==='custom')r.pics?.forEach((pic,i)=>w.send(JSON.stringify({type:'deck',i,pic})))}
  const all=m=>{const t=JSON.stringify(m);r.peers.forEach(w=>w?.send(t))}
  setInterval(()=>tidy(r.g,all),1000)
  r.g.people.forEach((p,i)=>{if(p){p.online=false;r.cleanup[i]=setTimeout(()=>r.drop(i),75000)}})
@@ -35,7 +43,7 @@ function openRoom(code){
      index=i;clearTimeout(r.cleanup[i])
      const was=r.peers[i];r.peers[i]=ws;was?.close(4001)
      r.g.people[i].online=true
-     ws.send(JSON.stringify({type:'hello',code:r.code,token:r.keys[i],invite:r.invite}));r.sync();return
+     ws.send(JSON.stringify({type:'hello',code:r.code,token:r.keys[i],invite:r.invite}));r.deck(ws);r.sync();return
     }
     if(r.peers[index]!==ws)return
     if(a.type==='move'){
