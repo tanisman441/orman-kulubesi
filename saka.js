@@ -5,9 +5,9 @@ export const kinds=['Domates','Kurabiye','Ördek','Top','Elma','Terlik','Kozalak
 const home=[...[0,1,2,3].flatMap(k=>{const a=Math.PI/4+k*Math.PI/2;return [[1.16*sin(a),.86,1.16*cos(a)],[.74*sin(a),.86,.74*cos(a)]]}),[3.05,.15,1.9],[-2.75,.15,3.3],[-2.6,.24,-1.75]]
 export const size=k=>k===10?.24:k>7?.17:.09
 export const items=()=>home.map(([x,y,z])=>({x,y,z,by:-1,away:0}))
-export const upgrade=g=>{if(!Array.isArray(g.items)||g.items.length!==home.length)g.items=items();for(const p of g.people)if(p)p.hurt||=0;return g}
-export const eye=(p,i)=>p.sit?[sin(angles[i])*2.62,1.62,cos(angles[i])*2.62]:[p.x,1.74,p.z]
-export const spot=(p,i)=>p.sit?[sin(angles[i])*1.965,cos(angles[i])*1.965]:[p.x,p.z]
+export const upgrade=g=>{if(!Array.isArray(g.items)||g.items.length!==home.length)g.items=items();g.people.forEach((p,i)=>{if(!p)return;p.hurt||=0;if(p.sit&&p.seat==null)p.seat=i%4});return g}
+export const eye=(p,i)=>p.sit?[sin(angles[p.seat])*2.62,1.62,cos(angles[p.seat])*2.62]:[p.x,1.74,p.z]
+export const spot=(p,i)=>p.sit?[sin(angles[p.seat])*1.965,cos(angles[p.seat])*1.965]:[p.x,p.z]
 export function drop(g,i){(g.items||[]).forEach((o,k)=>{if(o.by===i){[o.x,o.y,o.z]=home[k];o.by=-1;o.away=0}})}
 const pack=g=>({hurt:g.people.map(p=>p?Math.round(p.hurt||0):0),items:g.items})
 

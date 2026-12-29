@@ -1,5 +1,5 @@
 import {world} from './world.js'
-import {roomState,enter,apply,moving,active,view,namesFor,questionsFor,colors,answer,ids,clean} from './rules.js'
+import {roomState,enter,apply,moving,active,view,players as seated,namesFor,questionsFor,colors,answer,ids,clean} from './rules.js'
 import {icon} from './icons.js'
 import {link,closeRoom,setDeck} from './baglanti.js'
 import * as ozel from './ozel.js'
@@ -46,22 +46,22 @@ function action(target,label,handler,style='',symbol='',disabled=false){
 }
 function showFace(i){return '<img alt="'+stage.deck.names[i]+'" src="'+stage.deck.images[i].image.toDataURL()+'"><p>'+stage.deck.names[i]+'</p>'}
 function draw(){
- const i=s.you,me=s.people[i],list=active(s),host=s.host===i,alone=list.length===1,turn=s.turn===i&&!s.pending,other=s.people[s.turn],lobby=s.phase==='lobby'
+ const i=s.you,me=s.people[i],list=active(s),host=s.host===i,alone=list.length===1,turn=s.turn===i&&!s.pending,other=s.people[s.turn],lobby=s.phase==='lobby',sitting=seated(s),full=sitting.length>3
  if(!turn||lobby||s.phase==='done')guessing=false
  $('modebar').hidden=!lobby
  for(const k of ['animals','custom']){$(k).disabled=!host;$(k).classList.toggle('selected',(s.mode||'animals')===k)}
- $('club').innerHTML=icon('paw')+(lobby?list.length+' / 4':s.round+'. Tur  ·  '+me.score+' puan')
+ $('club').innerHTML=icon('paw')+(lobby||!me.sit?list.length+' kişi':s.round+'. Tur  ·  '+me.score+' puan')
  $('invite').innerHTML=icon('user')+'Davet et'
  $('chat').innerHTML=icon('chat')+'<span>Sohbet</span>'
  $('book').innerHTML=icon('book');$('wave').innerHTML=icon('wave');$('sound').innerHTML=icon(audio?'audio':'mute');$('screen').innerHTML=icon('screen')
  $('actions').replaceChildren();$('extras').replaceChildren();$('hint').textContent=''
  if(lobby){
   $('title').textContent='Orman Kulübesi'
-  $('status').textContent=alone?(file?'Tek kişilik oyun':live?'Lobin açık':'Bağlanıyor…'):list.filter(k=>s.people[k].sit).length+' / '+list.length+' kişi masada'
+  $('status').textContent=alone?(file?'Tek kişilik oyun':live?'Lobin açık':'Bağlanıyor…'):'Masada '+sitting.length+' / 4'+(list.length>sitting.length?'  ·  Ayakta '+(list.length-sitting.length):'')
   if(!me.sit)$('hint').textContent=touch?'Sol çubukla yürü • Sürükleyerek etrafa bak':'Tıkla, fareyle bak  ·  WASD yürü  ·  R otur  ·  E tokat'
-  if(!me.sit||!alone)action('actions',me.sit?'Kalk':'Masaya otur',seat,me.sit?'':'gold','home')
+  if(!me.sit||!alone)action('actions',me.sit?'Kalk':full?'Masa dolu':'Masaya otur',seat,me.sit?'':'gold','home',!me.sit&&full)
   if(alone)action('actions','Botla oyna',solo,'teal','play')
-  else if(host&&me.sit)action('actions','Oyunu başlat',()=>send('start'),'gold','play')
+  else if(host&&sitting.length>1)action('actions','Oyunu başlat',()=>send('start'),'gold','play')
   if(alone&&me.sit)action('extras','Kalk',seat)
   else action('extras','Oyuncular',players)
   if(['reply','guess','ask','result'].includes(modal))close()
@@ -69,8 +69,14 @@ function draw(){
   const answering=s.pending?.to===i
   $('title').textContent=guessing?(s.mode&&s.mode!=='animals'?'Hangi karaktersin?':'Hangi hayvansın?'):s.pending?(answering?'Sana bir soru var':s.people[s.pending.to].name+' yanıtlıyor'):turn?'Sıra sende':other.name+' düşünüyor'
   let recent=s.history.at(-1)
-  let status=guessing?'Tahmin etmek için bir karta dokun':s.pending?s.pending.text:recent?recent.text+' '+(recent.reply||''):turn?'Soru sor veya tahmin et':'Kartlarına dokunarak ele'
+  let status=guessing?'Tahmin etmek için bir karta dokun':s.pending?s.pending.text:recent?recent.text+' '+(recent.reply||''):turn?'Soru sor veya tahmin et':me.sit?'Kartlarına dokunarak ele':'Soru bekleniyor'
   $('status').textContent=status.length>56?status.slice(0,55)+'…':status
+  if(!me.sit){
+   $('hint').textContent='Ayakta izliyorsun  ·  Tur bitince boş koltuğa oturabilirsin'
+   action('extras','Oyuncular',players)
+   if(['reply','guess','ask','result'].includes(modal))close()
+   return
+  }
   action('actions','Pas',()=>send('pass'),'','skip',!turn)
   action('actions','Soru sor',ask,'teal','chat',!turn)
   action('actions',guessing?'Vazgeç':'Tahmin et',()=>{guessing=!guessing;draw()},'gold','search',!turn)
@@ -79,6 +85,10 @@ function draw(){
   if(answering&&modal!=='reply')reply()
  }else{
   $('title').textContent='Tur bitti';$('status').textContent=''
+  if(!me.sit){
+   $('title').textContent=s.people[s.winner]?.name+' kazandı!';$('status').textContent='Sıradaki tur bekleniyor'
+   action('actions',full?'Masa dolu':'Masaya otur',seat,'gold','home',full);action('extras','Oyuncular',players);return
+  }
   result()
  }
 }
@@ -120,7 +130,7 @@ function send(type,data={}){
  }else if(live)transmit(a)
  else notify('Bağlantı yeniden kuruluyor…')
 }
-function seat(){if(s.phase==='lobby'){sound();send('sit')}}
+function seat(){if(s.phase==='lobby'||s.phase==='done'&&!s.people[s.you].sit){sound();send('sit')}}
 function act(type,data){ // tokat, eşya alma ve fırlatma
  if(local){upgrade(local);play(local,0,{type,...data},effect)}else if(live)transmit({type,...data})
 }
@@ -197,7 +207,7 @@ function reply(){
 }
 function result(){
  let win=s.people[s.winner],end=win.score>=2,me=s.people[s.you]
- panel('result',s.winner===s.you?(end?'Maçı kazandın!':'Turu kazandın!'):esc(win.name)+' kazandı!',showFace(me.secret)+'<p>'+active(s).map(i=>esc(s.people[i].name)+' '+s.people[i].score).join(' · ')+'</p>',true)
+ panel('result',s.winner===s.you?(end?'Maçı kazandın!':'Turu kazandın!'):esc(win.name)+' kazandı!',(me.secret==null?'':showFace(me.secret))+'<p>'+seated(s).map(i=>esc(s.people[i].name)+' '+s.people[i].score).join(' · ')+'</p>',true)
  action('content',me.ready?'Diğerleri bekleniyor…':end?'Rövanş':'Sıradaki tur',()=>send('ready'),'teal','',me.ready)
  if(s.you===s.host)action('content','Lobiye dön',()=>send('lobby'))
  else action('content','Odadan ayrıl',exitRoom)
@@ -218,7 +228,7 @@ function players(){
  const animals=namesFor(s)
  panel('players','Kulübedekiler',active(s).map(i=>{
   let p=s.people[i]
-  return '<div class="row"><span><i style="background:'+colors[i]+'"></i>'+esc(p.name)+(s.you===i?' (sen)':'')+'</span><small>'+(!p.online?'Bağlantı yok':s.phase==='lobby'?(p.sit?'Masada':'Geziyor'):animals[p.secret]?animals[p.secret]+' · '+p.score+' puan':p.score+' puan')+'</small></div>'
+  return '<div class="row"><span><i style="background:'+colors[i%colors.length]+'"></i>'+esc(p.name)+(s.you===i?' (sen)':'')+'</span><small>'+(!p.online?'Bağlantı yok':s.phase==='lobby'?(p.sit?'Masada':'Geziyor'):!p.sit?'Ayakta izliyor':animals[p.secret]?animals[p.secret]+' · '+p.score+' puan':p.score+' puan')+'</small></div>'
  }).join('')+'<form class="flex" id="rename"><input id="nick" maxlength="16" aria-label="Adın" value="'+esc(name)+'"><button>Kaydet</button></form>')
  $('rename').onsubmit=e=>{e.preventDefault();saveName($('nick').value);close();send('name',{name});if(local&&online)transmit({type:'name',name})}
  if(s.host===s.you){
@@ -243,7 +253,7 @@ function invitation(){
   panel('invite','Online lobi','<p>Çevrimdışı sürümdesin. Arkadaş daveti için Orman-Kulubesi.zip paketini çıkarıp Oyna.cmd dosyasını aç.</p>');return
  }
  const link=url&&code?url+'/?oda='+code:''
- panel('invite','Arkadaşlarını çağır',link?'<p>Bu masada dört kişiye kadar oynayabilirsiniz.</p><input readonly id="link" value="'+esc(link)+'"><button id="copy" class="gold">Davet bağlantısını kopyala</button><p>Odayı açan kişinin sekmesi açık kaldığı sürece geçerli. Yalnızca arkadaşlarınla paylaş.</p>':'<p>Davet bağlantısı hazırlanıyor, birkaç saniye bekle. Gelmezse internetini kontrol et.</p>')
+ panel('invite','Arkadaşlarını çağır',link?'<p>Masada dört kişi oynar, diğerleri ayakta gezip izler.</p><input readonly id="link" value="'+esc(link)+'"><button id="copy" class="gold">Davet bağlantısını kopyala</button><p>Odayı açan kişinin sekmesi açık kaldığı sürece geçerli. Yalnızca arkadaşlarınla paylaş.</p>':'<p>Davet bağlantısı hazırlanıyor, birkaç saniye bekle. Gelmezse internetini kontrol et.</p>')
  if(!link)return
  $('link').onfocus=()=>$('link').select()
  $('copy').onclick=async()=>{

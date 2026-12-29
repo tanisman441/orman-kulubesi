@@ -19,7 +19,7 @@ export function props(scene){
  })
 }
 export function glove(scene,i){
- const o=group(scene),c=colors[i]
+ const o=group(scene),c=colors[i%colors.length]
  egg(o,c,0,0,0,.115,.13,.05,18);for(let j=0;j<4;j++)egg(o,c,(j-1.5)*.054,.15,0,.029,.085,.033)
  egg(o,c,-.12,.01,0,.075,.032,.035).rotation.z=-.5;cyl(o,'#fff0c3',0,-.15,0,.075,.07)
  o.traverse(m=>{m.castShadow=false});o.visible=false;return o

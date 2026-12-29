@@ -37,7 +37,8 @@ export const answer=(q,id,g)=>questionsFor(g)[q].includes(id)?'Evet':'Hayır'
 export const clean=(a,l=16)=>String(a||'').replace(/[<>\x00-\x1f\u202a-\u202e]/g,'').trim().slice(0,l)
 export const angles=[0,Math.PI,Math.PI/2,-Math.PI/2]
 export const spawns=[[1.62,4.76],[-3.58,2.44],[3.32,-1.83],[-3.25,-1.1]]
-export const colors=['#ef8c39','#92c74c','#69cbd8','#fc9d9b']
+export const colors=['#ef8c39','#92c74c','#69cbd8','#fc9d9b','#c79be8','#f4d35e','#8fd6a5','#e5738a','#8ea9f0','#d9a679','#b8c2cc','#e8e07a']
+export const MAX=30 // odadaki kişi; masada 4 koltuk var, gerisi ayakta izler
 const solid=[[0,0,1.75],...[0,1,2,3].map(i=>[Math.sin(angles[i])*2,Math.cos(angles[i])*2,.54]),[-4.65,-.89,.61],[4.23,3.55,.62],[4.91,-2.03,.34],[2.29,4.9,.32],[-5.81,1.86,.32]]
 export function clear(x,z){
  return Math.abs(x)<6.06&&Math.abs(z)<5.24&&!solid.some(([a,b,r])=>Math.hypot(x-a,z-b)<r+.245)&&
@@ -45,22 +46,30 @@ export function clear(x,z){
 }
 export function roomState(mode='animals'){return {mode,people:[null,null,null,null],host:0,phase:'lobby',turn:0,history:[],log:[],pending:null,step:0,round:1,winner:null,seq:0,items:null}}
 export function enter(g,name,bot=false){
- const i=g.people.indexOf(null)
- if(i<0)throw Error('Masa dolu. Bu kulübe dört kişilik.')
- if(g.phase!=='lobby')throw Error('Masada bir oyun var. Tur bittikten sonra tekrar dene.')
- const [x,z]=spawns[i]
- g.people[i]={name:clean(name)||'Misafir '+(i+1),x,z,yaw:angles[i],pitch:0,walk:false,sit:bot,bot,online:true,closed:[],score:0,emote:null,ready:false}
+ let i=g.people.indexOf(null)
+ if(i<0)i=g.people.length
+ if(i>=MAX)throw Error('Kulübe çok kalabalık. Biri çıkınca tekrar dene.')
+ let [x,z]=spawns[i%4]
+ for(let n=0;n<40&&i>3;n++){const u=x+Math.random()*2.4-1.2,v=z+Math.random()*2.4-1.2;if(clear(u,v)){x=u;z=v;break}}
+ g.people[i]={name:clean(name)||'Misafir '+(i+1),x,z,yaw:Math.atan2(x,z),pitch:0,walk:false,sit:bot,seat:bot?1:null,bot,online:true,closed:[],score:0,emote:null,ready:false}
  return i
 }
 export function active(g){return g.people.map((p,i)=>p?i:-1).filter(i=>i!==-1)}
+export const players=g=>active(g).filter(i=>g.people[i].sit)
+function sitDown(g,p){ // en yakın boş koltuk
+ const free=[0,1,2,3].filter(k=>!g.people.some(q=>q?.sit&&q.seat===k)).sort((a,b)=>Math.hypot(p.x-Math.sin(angles[a])*2,p.z-Math.cos(angles[a])*2)-Math.hypot(p.x-Math.sin(angles[b])*2,p.z-Math.cos(angles[b])*2))
+ if(!free.length)fail('Masa dolu. Biri kalkınca oturabilirsin.')
+ p.sit=true;p.seat=free[0];p.walk=false;p.closed=[];p.ready=false
+}
 export function reset(g){
  g.phase='lobby';g.pending=null;g.step++;g.round=1;g.winner=null;g.history=[]
- for(let p of g.people)if(p){p.sit=p.bot;p.closed=[];p.ready=false;p.score=0;delete p.secret}
+ for(let p of g.people)if(p){p.sit=p.bot;if(!p.bot)p.seat=null;p.closed=[];p.ready=false;p.score=0;delete p.secret}
 }
 export function leave(g,i){
+ const played=g.people[i]?.sit
  g.people[i]=null
  if(g.host===i)g.host=active(g).find(k=>!g.people[k].bot)??0
- if(g.phase!=='lobby')reset(g)
+ if(g.phase!=='lobby'&&played)reset(g)
 }
 export function view(g,i){
  return {...g,you:i,people:g.people.map((p,n)=>{if(!p)return null
@@ -69,8 +78,8 @@ export function view(g,i){
  return copy})}
 }
 function start(g){
- const list=active(g),deck=ids.slice()
- g.turn=list[(g.round-1)%list.length];g.phase='play';g.pending=null;g.history=[];g.winner=null
+ const list=players(g),deck=ids.slice()
+ g.turn=list[(g.round-1)%list.length];g.phase='play';g.people.forEach(q=>{if(q&&!q.sit)delete q.secret});g.pending=null;g.history=[];g.winner=null
  for(let i of list){
   let p=g.people[i]
   p.secret=deck.splice(Math.floor(Math.random()*deck.length),1)[0]
@@ -79,7 +88,7 @@ function start(g){
  g.step++
 }
 const fail=msg=>{throw Error(msg)}
-function next(g){let l=active(g);return l[(l.indexOf(g.turn)+1)%l.length]}
+function next(g){let l=players(g);return l[(l.indexOf(g.turn)+1)%l.length]}
 function note(g,item){g.history.push(item);if(g.history.length>64)g.history.shift()}
 export function apply(g,i,a){
  const p=g.people[i],id=a.id,type=a.type
@@ -98,7 +107,7 @@ export function apply(g,i,a){
   leave(g,id);return
  }
  if(g.phase==='lobby'){
-  if(type==='sit'){p.sit=!p.sit;p.walk=false;return}
+  if(type==='sit'){if(p.sit){p.sit=false;p.seat=null}else sitDown(g,p);return}
   if(type==='mode'){
    if(i!==g.host)fail('Desteyi oda sahibi seçer.')
    if(a.mode==='animals'&&g.mode!==a.mode){g.mode=a.mode;delete g.names;delete g.qs;g.step++}
@@ -106,16 +115,19 @@ export function apply(g,i,a){
   }
   if(type==='start'){
    if(i!==g.host)fail('Oyunu oda sahibi başlatır.')
-   if(active(g).length<2)fail('Bir arkadaşını davet et.')
-   if(g.people.some(b=>b&&(!b.sit||!b.online)))fail('Herkesin masaya oturmasını bekle.')
+   if(players(g).length<2)fail('Masaya en az iki kişi oturmalı.')
+   if(players(g).some(k=>!g.people[k].online))fail('Masadaki birinin bağlantısı koptu.')
+   g.round=1;for(const q of g.people)if(q)q.score=0
    start(g);return
   }
   fail('Henüz oyun başlamadı.')
  }
+ if(g.phase==='done'&&type==='sit'&&!p.sit){sitDown(g,p);p.score=0;return}
+ if(!p.sit)fail('Ayakta izliyorsun. Tur bitince boş koltuğa oturabilirsin.')
  if(g.phase==='done'){
   if(type!=='ready')return
   p.ready=true
-  if(g.people.every(b=>!b||b.ready)){
+  if(players(g).every(k=>g.people[k].ready)){
    if(g.people[g.winner].score>=2){g.round=1;for(const q of g.people)if(q)q.score=0}else g.round++
    start(g)
   }

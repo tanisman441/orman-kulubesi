@@ -48,7 +48,7 @@ function openRoom(code){
     }
     if(r.peers[index]!==ws)return
     if(a.type==='move'){
-     if(now<frame)return;frame=now+38;moving(r.g,index,a)
+     if(now<frame)return;frame=now+34+r.links.size*5;moving(r.g,index,a)
      const {x,z,yaw,pitch,walk,hover}=r.g.people[index],m=JSON.stringify({type:'move',index,x,z,yaw,pitch,walk,hover})
      r.peers.forEach((w,i)=>{if(i!==index&&w&&!w.busy?.())w.send(m)});return
     }
@@ -72,7 +72,7 @@ function openRoom(code){
    const ws={send:m=>{if(c.open)c.send(m)},busy:()=>c.dataChannel?.bufferedAmount>32768,close:code=>{if(c.open)c.send(JSON.stringify({type:'bye',code}));setTimeout(end,400)}}
    const beat=setInterval(()=>{ws.send('{"type":"ping"}');if(Date.now()-seen>20000)end()},4000)
    function end(){if(over)return;over=true;clearInterval(beat);try{c.close()}catch{}ws.gone()}
-   if(r.links.size>=12){over=true;clearInterval(beat);c.close();return}
+   if(r.links.size>=36){over=true;clearInterval(beat);c.close();return}
    r.attach(ws)
    c.on('data',m=>{seen=Date.now();if(m!=='{"type":"ping"}')ws.heard(m)});c.on('close',end);c.on('error',end)
   })

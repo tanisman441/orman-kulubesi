@@ -14,7 +14,9 @@ export function world({state,send,pick,seat,act,sound}){
  renderer.shadowMap.autoUpdate=false;renderer.shadowMap.needsUpdate=true
  renderer.outputColorSpace=T.SRGBColorSpace
  const updateRoom=room(scene),spinner=table(scene),deck=makeDeck(),seats=[],buddies=[]
- for(let i=0;i<4;i++){seats.push(board(scene,deck,i));buddies.push(friend(scene,i,deck))}
+ for(let i=0;i<4;i++)seats.push(board(scene,deck,i))
+ const buddy=i=>buddies[i]||=friend(scene,i,deck) // kişi geldikçe
+ for(let i=0;i<4;i++)buddy(i)
  const hitboxes=[],ray=new T.Raycaster(),pointer=new T.Vector2(),keys=new Set()
  const plate=new T.BoxGeometry(.176,.217,.027),dummy=new T.MeshBasicMaterial()
  for(let i of ids){
@@ -23,7 +25,7 @@ export function world({state,send,pick,seat,act,sound}){
  }
  const target=new T.Mesh(new T.CylinderGeometry(1.84,1.85,1.12,32),dummy);target.position.y=.57;target.updateMatrixWorld()
  let w,h,portrait,aspect,x=1.62,z=4.76,yaw=.3,pitch=-.135,walk=false,hover=-1,focus=0,just=true,aimX=0,aimY=0,camYaw=.30,camPitch=-.135,turn=0
- const things=props(scene),gloves=[0,1,2,3].map(i=>glove(scene,i)),star=stars(scene),flying=new Map(),slaps=[],later=[],v1=new T.Vector3(),v2=new T.Vector3(),ghost={hurt:0}
+ const things=props(scene),gloves=[],star=stars(scene),flying=new Map(),slaps=[],later=[],v1=new T.Vector3(),v2=new T.Vector3(),ghost={hurt:0}
  let seatPitch=-.226,aimItem=-1,shake=0,flash=0,now=0,shown=-1,free=false,px=null,edge=0
  const locked=()=>document.pointerLockElement===canvas
  const mine=()=>(state()?.items||[]).findIndex(o=>o.by===state().you)
@@ -80,7 +82,7 @@ export function world({state,send,pick,seat,act,sound}){
   if(a.kind==='grab')sound('pop')
   if(a.kind==='throw'){flying.set(a.id,{path:a.path,t:now});sound('miss');if(a.hits.length)later.push({t:now+a.hits[1],go:()=>hit(a.hits[0],a.from,.7)})}
  }
- let drag,joy,joyX=0,joyY=0,lx,ly,last=0,stamp=0,prev='',viewID=-1,oldSit=false
+ let drag,joy,joyX=0,joyY=0,lx,ly,last=0,stamp=0,prev='',viewID=-1,oldSit=false,oldSeat=-1
  const camTarget=new T.Vector3(),camPos=new T.Vector3(x,1.74,z)
  camera.rotation.order='YXZ'
  function resize(){
@@ -179,6 +181,10 @@ export function world({state,send,pick,seat,act,sound}){
   if(i!==viewID||force){
    x=p.x;z=p.z;yaw=Math.atan2(x,z);pitch=-.135;camYaw=yaw;camPos.set(x,1.74,z)
    viewID=i;just=true
+  }
+  g.people.forEach((q,k)=>{if(q)buddy(k)})
+  if(p.sit&&p.seat!==oldSeat){
+   const i=oldSeat=p.seat
    for(const m of hitboxes){
     m.position.set((m.userData.id%8-3.5)*.178,1.091-Math.floor(m.userData.id/8)*.103,.769+Math.floor(m.userData.id/8)*.269).applyAxisAngle(new T.Vector3(0,1,0),angles[i])
     m.rotation.y=angles[i];m.updateMatrixWorld()
@@ -187,8 +193,8 @@ export function world({state,send,pick,seat,act,sound}){
   if(p.sit!==oldSit){turn=0;seatPitch=-.226;hover=-1;$('hover').textContent='';oldSit=p.sit;drag=null}
   $('joystick').classList.toggle('active',!p.sit)
   seats.forEach((b,k)=>{
-   b.visible(!!g.people[k]?.sit&&g.phase!=='lobby',k===i)
-   b.chairObj.visible=!(p.sit&&k===i)
+   b.visible(g.phase!=='lobby'&&g.people.some(q=>q?.sit&&q.seat===k),p.sit&&p.seat===k)
+   b.chairObj.visible=!(p.sit&&p.seat===k)
   })
   renderer.shadowMap.needsUpdate=true
  }
@@ -197,7 +203,7 @@ export function world({state,send,pick,seat,act,sound}){
   const g=state()
   if(!g||document.hidden)return
   const t=ms*.001,dt=Math.min(.048,t-last||.016),e=1-Math.exp(-dt*8.3);last=t
-  const me=g.people[g.you],a=angles[g.you],sit=me.sit,modal=!$('panel').hidden
+  const me=g.people[g.you],a=angles[me.seat??0],sit=me.sit,modal=!$('panel').hidden
   walk=false;now=t
   if(locked()){
    pointer.set(0,0);ray.setFromCamera(pointer,camera)
@@ -242,15 +248,15 @@ export function world({state,send,pick,seat,act,sound}){
   const fov=61-6*focus+Math.max(0,1.43-aspect)*31
   if(Math.abs(camera.fov-fov)>.005){camera.fov=fov;camera.updateProjectionMatrix()}
   updateRoom(t);spinner.rotation.y=t*.45
-  for(let i=0;i<4;i++){
+  for(let i=0;i<buddies.length;i++){
    let p=g.people[i]
-   if(!p&&i===1&&g.phase==='lobby'&&g.people.filter(Boolean).length===1&&g.you===0)p={name:'Fındık · Bot',hurt:ghost.hurt,sit:true,yaw:.51*sin(t*.82),pitch:.09}
+   if(!p&&i===1&&g.phase==='lobby'&&g.people.filter(Boolean).length===1&&g.you===0)p={name:'Fındık · Bot',hurt:ghost.hurt,sit:true,seat:me.sit&&me.seat===1?0:1,yaw:.51*sin(t*.82),pitch:.09}
    if(p)p.holding=(g.items||[]).some(o=>o.by===i)
    const b=buddies[i];b.update(i===g.you?null:p,t,dt,just)
    if(p&&i!==g.you&&p.secret!=null)b.badge.lookAt(camera.position)
    if(!g.people[i]?.sit||g.phase==='lobby')continue
    for(let j of ids){
-    const obj=seats[i].pivots[j],down=p.closed.includes(j),on=(i===g.you?hover:p.hover)===j
+    const obj=seats[p.seat].pivots[j],down=p.closed.includes(j),on=(i===g.you?hover:p.hover)===j
     const target=down?(on?-1.03:-1.52):on?.123:-.04
     obj.rotation.x+=(target-obj.rotation.x)*(1-Math.exp(-dt*15))
     obj.position.y=.993-.103*Math.floor(j/8)+(on?.018:0)
@@ -268,9 +274,9 @@ export function world({state,send,pick,seat,act,sound}){
    else{m.position.set(o.x,o.y,o.z);m.rotation.x=m.rotation.z=0}
    m.scale.setScalar(k===aimItem?1.1+.05*sin(t*9):o.by===g.you&&!f?.62:1)
   })
-  for(const m of gloves)m.visible=false
+  for(const m of gloves)if(m)m.visible=false
   for(let n=slaps.length-1;n>=0;n--){
-   const s=slaps[n],q=(t-s.t)/.36,m=gloves[s.from];if(q>=1){slaps.splice(n,1);continue}
+   const s=slaps[n],q=(t-s.t)/.36,m=gloves[s.from]||=glove(scene,s.from);if(q>=1){slaps.splice(n,1);continue}
    const self=s.from===g.you
    if(self)camera.localToWorld(v1.set(.42,-.34,-.5));else{const b=buddies[s.from];if(!b.root.visible){slaps.splice(n,1);if(!s.done)hit(s.to,s.from,1);continue}b.arms[1].localToWorld(v1.set(0,-.2,.1))}
    if(s.to===g.you)camera.localToWorld(v2.set(.18,-.02,-.42));else if(s.to<0)camera.localToWorld(v2.set(-.35,-.05,-1.1));else{buddies[s.to].head.getWorldPosition(v2)}

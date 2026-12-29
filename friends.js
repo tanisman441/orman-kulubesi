@@ -3,10 +3,10 @@ import {colors,angles} from './rules.js'
 const bright=['#ffbb45','#c9ea64','#8ee9e0','#ffc4b3'],shades=['#267368','#bc4539','#d07930','#635490']
 const ink='#392018'
 export function friend(scene,i,deck){
- const root=group(scene),body=group(root),head=group(body,0,1.21,0),skin=colors[i],hat=group(head),coat=shades[i],face=group(head)
+ const root=group(scene),body=group(root),head=group(body,0,1.21,0),skin=colors[i%colors.length],hat=group(head),coat=shades[(i+(i>>2))%4],face=group(head)
  const shade=ao(root,0,.017,0,1.2,.83),legs=[],arms=[],eyes=[]
  egg(body,coat,0,.611,0,.324,.375,.27,24)
- egg(body,bright[i],0,.568,.167,.215,.222,.107,20)
+ egg(body,bright[(i+(i>>2))%4],0,.568,.167,.215,.222,.107,20)
  for(let j=0;j<2;j++)egg(body,ink,0,.53+j*.11,.278,.027,.027,.013)
  ring(body,'#ffcc6d',0,.814,0,.275,.059)
  const fabric=new T.MeshStandardMaterial({color:skin,roughness:.97,bumpMap:tex(256,256,(g,w,h)=>{
@@ -17,7 +17,7 @@ export function friend(scene,i,deck){
   const a=group(body,d*.275,.744,0);arms.push(a)
   egg(a,coat,d*.047,-.069,.004,.116,.153,.118)
   egg(a,skin,d*.083,-.218,.04,.113,.121,.117,20)
-  egg(a,bright[i],d*.018,-.181,.127,.052,.054,.045)
+  egg(a,bright[(i+(i>>2))%4],d*.018,-.181,.127,.052,.054,.045)
   let l=group(root,d*.144,.353,0);legs.push(l)
   egg(l,skin,0,-.12,0,.082,.178,.084)
   egg(l,'#683926',0,-.244,.045,.118,.107,.166)
@@ -30,10 +30,10 @@ export function friend(scene,i,deck){
   egg(face,'#633821',d*.149,.161,.351,.066,.019,.022).rotation.z=-.15*d
   for(let n=0;n<9;n++){
    let phi=(n-4)*.254
-   egg(hat,bright[i],d*.358*cos(phi),.396*sin(phi),.252*cos(phi),.009,.023,.009,7).rotation.z=d*phi
+   egg(hat,bright[(i+(i>>2))%4],d*.358*cos(phi),.396*sin(phi),.252*cos(phi),.009,.023,.009,7).rotation.z=d*phi
   }
  }
- egg(face,bright[i],0,-.09,.421,.051,.041,.043)
+ egg(face,bright[(i+(i>>2))%4],0,-.09,.421,.051,.041,.043)
  line(face,ink,[[-.06,-.158,.382],[0,-.189,.378],[.06,-.158,.382]],.009)
  const crown=group(hat,0,.4,0)
  barStem()
@@ -41,7 +41,7 @@ export function friend(scene,i,deck){
   cyl(crown,'#5c6523',0,.046,0,.022,.12,.032)
   for(let d of [-1,1])egg(crown,d===1?'#629e35':'#91bd43',d*.105,.115,-.03,.142,.047,.076,16).rotation.z=d*.43
  }
- if(i===2||i===3)for(let j=0;j<6;j++)egg(crown,i===2?'#fff6d9':'#ffc54a',.054*cos(j*1.047),.135+.054*sin(j*1.047),.052,.047)
+ if(i%4>1)for(let j=0;j<6;j++)egg(crown,i===2?'#fff6d9':'#ffc54a',.054*cos(j*1.047),.135+.054*sin(j*1.047),.052,.047)
  const badge=group(head,0,.372,.283)
  box(badge,'#925527',0,0,0,.265,.322,.024,.011)
  let pic=plane(badge,deck.fronts[0],0,0,.013,.251,.306)
@@ -62,14 +62,14 @@ export function friend(scene,i,deck){
    oldName=p.name;tag=label(p.name);tag.scale.set(1.58,.312,1);root.add(tag)
   }
   if(p.emote&&lastWave!==p.emote){handTime=t;lastWave=p.emote}
-  const sit=p.sit,rate=instant?1:1-Math.exp(-12*dt),x=sit?sin(angles[i])*1.965:p.x,z=sit?cos(angles[i])*1.965:p.z
+  const sit=p.sit,rate=instant?1:1-Math.exp(-12*dt),x=sit?sin(angles[p.seat])*1.965:p.x,z=sit?cos(angles[p.seat])*1.965:p.z
   sore+=((p.hurt||0)/100-sore)*(instant?1:1-Math.exp(-2.2*dt))
   fabric.color.copy(base).lerp(purple,sore*.9);bruise.opacity=Math.min(.8,sore*1.15);marks.forEach(m=>m.visible=sore>.04)
   marks[1].scale.setScalar(.12+.06*sore);marks[1].scale.z=.07+.05*sore
   lump.visible=sore>.3;lump.scale.setScalar(.03+.1*Math.min(1,sore));band.visible=sore>.6
   vx+=(-jx*130-vx*9)*dt;vz+=(-jz*130-vz*9)*dt;jx+=vx*dt;jz+=vz*dt
   root.position.x+=(x-root.position.x)*rate;root.position.z+=(z-root.position.z)*rate
-  let a=(sit?angles[i]:p.yaw)+PI-root.rotation.y;root.rotation.y+=Math.atan2(sin(a),cos(a))*rate
+  let a=(sit?angles[p.seat]:p.yaw)+PI-root.rotation.y;root.rotation.y+=Math.atan2(sin(a),cos(a))*rate
   tag.position.y=sit?2.24:2;tag.visible=!sit||p.secret==null
   body.position.y=sit?.261:.009+(p.walk?Math.abs(sin(t*8))*.067:.007*sin(t*3))
   head.position.y=1.2+sin(t*2.62+i)*.013
