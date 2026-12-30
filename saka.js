@@ -82,7 +82,7 @@ function settle(g,i,fling){ // asa bırakır
  return {t:'i',k:h.k,id:h.k,path:f.path,hits:f.hits,win:f.win,knocked:f.knocked}
 }
 export function play(g,i,a,emit){
- if(g.mode==='hide'&&g.phase!=='lobby')return // saklambaçta el şakası yok, yerini belli eder
+ if((g.mode==='hide'||g.mode==='race')&&g.phase!=='lobby')return // saklambaçta el şakası yok, yerini belli eder
  upgrade(g);const p=g.people[i],now=Date.now();if(!p)return
  if(a.type==='slap'){
   const o=g.people[a.id];if(!o||a.id===i||now-(p.slapAt||0)<330)return

@@ -66,7 +66,7 @@ export function friend(scene,i,deck,look=null){
  batch(hat)
  return {root,head,badge,arms,parts,get wet(){return wet>.5},happy(t){joy=t},kiss(t){lean=t},punch(dx,dz,f=1){vx+=dx*11*f;vz+=dz*11*f},update(p,t,dt,instant=false){
   if(!p){root.visible=false;return}
-  if(!root.visible)instant=true
+  if(!root.visible||(p.z>190)!==(root.position.z>190))instant=true
   root.visible=true
   if(p.name!==oldName){
    if(tag){root.remove(tag);tag.material.map.dispose();tag.material.dispose()}

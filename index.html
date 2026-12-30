@@ -1,8 +1,8 @@
 <!doctype html><html lang="tr"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
-<title>Ben Kimim? | Orman Kulübesi</title><link rel="stylesheet" href="./ui.css?s=5eb84222"><script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.5/dist/peerjs.min.js" defer></script></head>
+<title>Ben Kimim? | Orman Kulübesi</title><link rel="stylesheet" href="./ui.css?s=ff10dad7"><script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.5/dist/peerjs.min.js" defer></script></head>
 <body><main id="app">
-<div id="film" hidden></div><canvas id="world"></canvas><div class="shade"></div><div id="sore"></div><div id="love"></div><div id="turn" hidden></div><div id="blind" hidden><span aria-hidden="true">🫣</span><b id="blindText"></b></div><div id="wheel" hidden></div><div id="cross"></div>
+<div id="film" hidden></div><canvas id="world"></canvas><div class="shade"></div><div id="sore"></div><div id="love"></div><div id="turn" hidden></div><div id="blind" hidden><span aria-hidden="true">🫣</span><b id="blindText"></b></div><div id="wheel" hidden></div><div id="cross"></div><div id="power" hidden><i></i></div>
 <header><div class="tools"><button id="club" aria-label="Oyuncular"></button><button id="book" class="disc" aria-label="Tur geçmişi"></button></div>
 <div class="tools"><button id="invite">Davet et</button><button id="sound" class="disc" aria-label="Ses"></button><button class="disc" id="reset" title="Takıldıysan başa dön (Backspace)" aria-label="Sıfırla">↺</button><button class="disc" id="help" aria-label="Yardım">?</button><button class="disc" id="screen" aria-label="Tam ekran"></button></div></header>
 <div id="mission"><strong id="title">Orman Kulübesi</strong><span id="status">Masa hazırlanıyor…</span><div id="modebar" role="group" aria-label="Oyun modu" hidden>
@@ -12,6 +12,7 @@
 <button id="party">Alın Kartı</button>
 <button id="uno">Uno</button>
 <button id="hide">Saklambaç</button>
+<button id="race">Ada Parkuru</button>
 <button id="preview" title="Kartlara göz at" aria-label="Kartlara göz at"></button>
 </div></div><div id="lens" hidden></div>
 <div id="hint"></div><div id="message" role="status"></div><div id="hover"></div>
@@ -21,4 +22,4 @@
 <div id="panel" hidden><div id="sheet"><button class="disc" id="exit" aria-label="Kapat">×</button><h2 id="topic"></h2><div id="content"></div></div></div>
 <div id="load">Orman Kulübesi</div>
 </main>
-<script type="importmap">{"imports":{"./art.js":"./art.js?s=4346da9e","./baglanti.js":"./baglanti.js?s=51881a12","./bahce.js":"./bahce.js?s=df4f7fa5","./deck.js":"./deck.js?s=3352ea69","./emotlar.js":"./emotlar.js?s=ad7c5175","./esyalar.js":"./esyalar.js?s=3b1945bf","./film.js":"./film.js?s=c86b359b","./friends.js":"./friends.js?s=0e52f992","./harita.js":"./harita.js?s=ead9a342","./icons.js":"./icons.js?s=30e45e34","./kiyafet.js":"./kiyafet.js?s=25e9fa39","./main.js":"./main.js?s=785c98c8","./odalar.js":"./odalar.js?s=dbfc63b8","./ozel.js":"./ozel.js?s=868b697f","./parti.js":"./parti.js?s=09586555","./room.js":"./room.js?s=51a28b52","./rounded.js":"./rounded.js?s=012a3c03","./rules.js":"./rules.js?s=bb7708e2","./saka.js":"./saka.js?s=28c4bd0c","./sakla.js":"./sakla.js?s=aefc49da","./seyler.js":"./seyler.js?s=e6110d90","./sinema.js":"./sinema.js?s=3fa9e7a6","./three.js":"./three.js?s=512c8b83","./unluler.js":"./unluler.js?s=31253ea4","./uno.js":"./uno.js?s=b04ac606","./unokart.js":"./unokart.js?s=7e504609","./world.js":"./world.js?s=bd0041d9","./yildiz.js":"./yildiz.js?s=3dcc5933"}}</script><script type="module">import "./main.js"</script></body></html>
+<script type="importmap">{"imports":{"./ada.js":"./ada.js?s=7f884828","./art.js":"./art.js?s=4346da9e","./baglanti.js":"./baglanti.js?s=0f87d1b3","./bahce.js":"./bahce.js?s=df4f7fa5","./deck.js":"./deck.js?s=3352ea69","./emotlar.js":"./emotlar.js?s=ad7c5175","./esyalar.js":"./esyalar.js?s=3b1945bf","./film.js":"./film.js?s=c86b359b","./friends.js":"./friends.js?s=863d5e98","./harita.js":"./harita.js?s=e944508e","./icons.js":"./icons.js?s=30e45e34","./kiyafet.js":"./kiyafet.js?s=25e9fa39","./main.js":"./main.js?s=25bdcb29","./odalar.js":"./odalar.js?s=dbfc63b8","./ozel.js":"./ozel.js?s=868b697f","./parkur.js":"./parkur.js?s=64ef5e94","./parti.js":"./parti.js?s=09586555","./pist.js":"./pist.js?s=07d8da5f","./room.js":"./room.js?s=51a28b52","./rounded.js":"./rounded.js?s=012a3c03","./rules.js":"./rules.js?s=fb7eb9a4","./saka.js":"./saka.js?s=ac0e376f","./sakla.js":"./sakla.js?s=aefc49da","./seyler.js":"./seyler.js?s=e6110d90","./sinema.js":"./sinema.js?s=3fa9e7a6","./three.js":"./three.js?s=512c8b83","./unluler.js":"./unluler.js?s=31253ea4","./uno.js":"./uno.js?s=b04ac606","./unokart.js":"./unokart.js?s=7e504609","./world.js":"./world.js?s=55198dd4","./yildiz.js":"./yildiz.js?s=3dcc5933"}}</script><script type="module">import "./main.js"</script></body></html>

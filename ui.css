@@ -121,3 +121,8 @@ kbd{font:inherit;font-size:.72em;min-width:1.5em;padding:.12em .3em;border-radiu
 #modebar #hide.selected{background:linear-gradient(#e6d3ff,#ab84ea);color:#2f1458}
 #blind{position:absolute;inset:0;z-index:1;display:grid;place-content:center;justify-items:center;gap:.4em;background:radial-gradient(circle,#2c1a3a,#0d0713 75%);color:#fff1ca;font-size:1.6em;text-align:center;pointer-events:none}#blind span{font-size:3.4em}#blind[hidden]{display:none}
 #app.hunt #cross{display:block}#app.hunt.aim #cross{transform:scale(1.7);background:#ffc34d}
+#modebar #race.selected{background:linear-gradient(#ffe3a0,#4cc3cf);color:#123f47}
+#app.race #cross{display:block}#app.race #hint{font-size:1.15em}
+#power{position:absolute;left:50%;top:60%;transform:translateX(-50%);width:13em;height:1.05em;border-radius:1em;background:#1b1114cc;border:2px solid #ffe6ae;overflow:hidden;pointer-events:none;z-index:2}#power[hidden]{display:none}#power i{display:block;height:100%;background:linear-gradient(90deg,#7ed36b,#ffd23f 60%,#ff5a36)}
+#actions .red{background:linear-gradient(#f58b78,#cf3f2b);color:#fff}#actions .blue{background:linear-gradient(#79bfe8,#2f78ad);color:#fff}
+#app.race #turn{display:none}
