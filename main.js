@@ -185,7 +185,7 @@ function draw(){
  if(!turn||lobby||s.phase==='done')guessing=false
  $('modebar').hidden=!lobby
  if(!running(s))$('blind').hidden=true
- $('slap').textContent=!running(s)?'Tokat':role(s,i)==='seeker'?'Patlat':'Dönüş';$('kiss').textContent=running(s)?'Islık':'Öp'
+ $('slap').textContent=!running(s)?'Tokat':role(s,i)==='seeker'?'Patlat':'Dönüş';$('kiss').textContent=running(s)?'Islık':'Öp';$('kiss').style.visibility=running(s)&&role(s,i)!=='hider'?'hidden':''
  $('app').classList.toggle('uno',s.mode==='uno'&&!lobby)
  for(const k of Object.keys(modes)){
   const selected=(s.mode||'animals')===k

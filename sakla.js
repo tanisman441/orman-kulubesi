@@ -4,7 +4,7 @@ import {fresh,WAND} from './saka.js'
 const {random,floor,hypot,sin,cos,min,max,PI,abs}=Math
 export const HIDE=30,COST=6,GAIN=20
 // ad, yarıçap, boy, nerede (1 içeride, 2 dışarıda, 3 her yerde)
-export const things=[['Fıçı',.34,.95,3],['Kasa',.33,.62,3],['Kova',.2,.42,3],['Çöp kutusu',.25,.72,3],['Mantar',.3,.62,2],['Bal kabağı',.3,.46,2],['Hediye',.27,.56,1],['Kitap yığını',.23,.5,1],['Tabure',.25,.55,1],['Vazo',.2,.75,1],['Odunlar',.42,.55,3],['Bahçe cücesi',.22,.82,2],['Dünya küresi',.25,.78,1],['Davul',.3,.5,1],['Kaktüs',.23,.85,3],['Koli',.34,.48,3],['Oyuncak ayı',.26,.68,1],['Koni',.24,.68,3],['Güğüm',.21,.72,3],['Karpuz',.24,.4,3]]
+export const things=[['Fıçı',.34,.95,3],['Kasa',.33,.62,3],['Kova',.2,.42,3],['Çöp kutusu',.25,.72,3],['Mantar',.3,.62,2],['Bal kabağı',.3,.46,2],['Hediye',.27,.56,1],['Kitap yığını',.23,.5,1],['Tabure',.25,.55,1],['Vazo',.2,.75,1],['Odun yığını',.42,.55,3],['Bahçe cücesi',.22,.82,2],['Dünya küresi',.25,.78,1],['Davul',.3,.5,1],['Kaktüs',.23,.85,3],['Koli',.34,.48,3],['Oyuncak ayı',.26,.68,1],['Koni',.24,.68,3],['Güğüm',.21,.72,3],['Karpuz',.24,.4,3]]
 export const nameOf=k=>k>99?{pot:'Saksı',lamp:'Lamba',chair:'Sandalye'}[movers[k-100]?.k]:things[k]?.[0]
 export const bodyOf=k=>{if(k>99){const m=movers[k-100];return [m.k==='chair'?.4:max(.18,m.r),m.k==='pot'?m.s*(m.y?.9:.8)+.1:m.h-m.y]}return [things[k][1],things[k][2]]}
 const areas=[[-6.6,6.6,-5.4,5.6,6,1],[-6.6,6.6,6.6,14.6,15,1],[7.4,16.6,6.6,14.6,15,1],[-13.6,-7.4,6.6,14.6,9,1],[-4.6,4.6,15.5,21.6,8,1],[-25.6,-17.4,17.4,25.6,9,1],[-16.4,16.4,16,39.5,52,2]]

@@ -113,9 +113,9 @@ export function world({state,go,send,pick,seat,act,sound}){
   return false
  }
  function toss(){if(wand()&&state().people[state().you].hold){act('wand',{off:true,fling:true});return}const d=ray.ray.direction;act('throw',{d:[d.x,d.y,d.z].map(v=>+v.toFixed(3))})}
- function zap(){ // ebe: asayla patlat
+ function zap(r=aimRay()){ // ebe: asayla patlat
   const g=state();if(role(g,g.you)!=='seeker'||g.hide.stage!=='seek'||now<zapAt)return
-  zapAt=now+.6;const {best,at}=hunt.aim(g,aimRay(),x,z,14,true,buddies);go('zap',{t:best?.t,id:best?.id,at})
+  zapAt=now+.6;const {best,at}=hunt.aim(g,r,x,z,14,true,buddies);go('zap',{t:best?.t,id:best?.id,at})
  }
  function become(){ // saklanan: baktığı eşyaya dönüş
   const g=state();if(role(g,g.you)!=='hider')return
@@ -223,7 +223,7 @@ export function world({state,go,send,pick,seat,act,sound}){
   if(e.pointerType==='mouse'){
    if(!locked()&&!free){if(e.button===0)lock();return}
    if(e.button!==0)return
-   if(running(state())){if(free)cursor(e);slap();return}
+   if(running(state())){if(free)cursor(e);if(role(state(),state().you)==='seeker')zap();return}
    if(free){cursor(e);aimItem=findItem()}
    if(mine()>=0)toss();else if(aimItem>=0)act('grab',{id:aimItem});else if(hover>=0)pick(hover);else if(free&&hover===-2)seat()
    return
@@ -257,7 +257,7 @@ export function world({state,go,send,pick,seat,act,sound}){
  canvas.onpointerup=e=>{
   if(drag?.id!==e.pointerId)return
   const g=state()
-  if(!drag.right&&!drag.moved&&running(g)){rayAt(e);if(role(g,g.you)==='seeker')zap()}
+  if(!drag.right&&!drag.moved&&running(g)){rayAt(e);if(role(g,g.you)==='seeker')zap(ray.ray)}
   else if(!drag.right&&!drag.moved&&g){
    rayAt(e);const k=findItem()
    if(mine()>=0)toss();else if(k>=0)act('grab',{id:k})
