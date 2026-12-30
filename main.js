@@ -157,7 +157,7 @@ function raceText(){
  if(!racing(s)||!stage)return
  const R=s.race,w=teamOf(s,s.you),ran=runs(s,s.you),left=Math.max(0,Math.ceil((R.t0-Date.now()-(s.skew||0))/1000)),end=Math.max(0,Math.ceil((R.ends-Date.now()-(s.skew||0))/1000)),put=(id,t)=>{if($(id).textContent!==t)$(id).textContent=t}
  const score='Kırmızı '+R.scores[0]+' - '+R.scores[1]+' Mavi'
- if(R.stage==='end'){put('title',TEAMS[R.champ]+' takım kazandı!');put('status',score);put('hint',w<0?'':w===R.champ?'Tebrikler, ada sizin!':'Rövanş için Tekrar oyna düğmesine bas');return}
+ if(R.stage==='end'){put('title',TEAMS[R.champ]+' takım kazandı!');put('status',score);put('hint',w<0?'':w===R.champ?'Tebrikler, ada sizin!':'Rövanş için Yeni maç düğmesine bas');return}
  if(R.stage==='point'){put('title','Sayı '+TEAMS[R.won]+' takımın!');put('status',score+'  ·  Sıradaki '+end);put('hint',R.late?'Süre doldu, önde olan aldı':'');return}
  const vs=R.run.map(t=>t.map(i=>s.people[i]?.name).join(' + ')).join('  -  ')
  if(R.stage==='ready'){put('title',left?String(left):'Koş!');put('status',score+'  ·  '+R.to+' olan kazanır');put('hint',vs+'  ·  Atış: '+games[R.game].n);return}
