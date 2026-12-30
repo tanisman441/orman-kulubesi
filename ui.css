@@ -126,6 +126,7 @@ kbd{font:inherit;font-size:.72em;min-width:1.5em;padding:.12em .3em;border-radiu
 #power{position:absolute;left:50%;top:60%;transform:translateX(-50%);width:13em;height:1.05em;border-radius:1em;background:#1b1114cc;border:2px solid #ffe6ae;overflow:hidden;pointer-events:none;z-index:2}#power[hidden]{display:none}#power i{display:block;height:100%;background:linear-gradient(90deg,#7ed36b,#ffd23f 60%,#ff5a36)}
 #actions .red{background:linear-gradient(#f58b78,#cf3f2b);color:#fff}#actions .blue{background:linear-gradient(#79bfe8,#2f78ad);color:#fff}
 #app.race #turn{display:none}
+#content #spots{max-height:none;gap:.4em}#content .spot{display:flex;height:auto;min-height:3.4em;flex:none;align-items:center;gap:.8em;width:100%;margin:.3em 0;text-align:left;border-radius:1em;padding:.45em .9em}#content .spot div{border:0;padding:0;line-height:1.25}#content .spot span{font-size:1.7em;line-height:1}#content .spot b{display:block}#content .spot small{opacity:.8;font-weight:500}
 #modebar{flex-wrap:wrap;justify-content:center;width:max-content;max-width:min(94vw,58em);border-radius:1.6em}
 #app.draw #title,#app.draw #status{justify-self:center;background:#271b28d9;padding:.1em .8em;border-radius:1em}#app.draw #status:empty{display:none}
 #modebar #draw.selected{background:linear-gradient(#ffe7a8,#7fc96a);color:#1f4216}#modebar #bomb.selected{background:linear-gradient(#ffc9a8,#e2503b);color:#4a0f08}#modebar #sumo.selected{background:linear-gradient(#f2fbff,#8fd0ee);color:#0f3a55}

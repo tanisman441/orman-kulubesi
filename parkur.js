@@ -65,7 +65,7 @@ export function tickRace(g,enter){ // yarım saniyede bir; değişen varsa true
 }
 export function playRace(g,i,a,enter){
  const R=g.race,p=g.people[i],now=Date.now()
- if(a.type==='again'&&i===g.host&&R.stage==='end'){startRace(g,enter);return}
+ if(a.type==='again'&&R.stage==='end'){startRace(g,enter);return}
  if(a.type==='toss'&&R.stage==='run'&&runs(g,i)){
   const E=build(R.order).E,s=p.z-AZ,d=a.d
   if(s<E-.3||now-(p.thrown||0)<650||!Array.isArray(d)||d.length!==3||!d.every(Number.isFinite)||hypot(...d)<.1||!Number.isFinite(a.c))return

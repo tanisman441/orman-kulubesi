@@ -1,6 +1,7 @@
 // Oda, davet edenin sekmesinde yaşar (server.mjs'in tarayıcı karşılığı). Arkadaşlar PeerJS ile doğrudan ona bağlanır.
 // link({code, token, onroom}) WebSocket gibi davranan bir nesne verir: send, close, onopen, onmessage, onclose.
-import {roomState,enter,leave,apply,view,moving,active} from './rules.js'
+import {roomState,enter,leave,apply,view,moving,active,reset,MAX} from './rules.js'
+import {TABLE,context,openGame,joinGame,goHome,quit,over,stops,stopAt} from './durak.js'
 import {tickHide} from './sakla.js'
 import {tickRace} from './parkur.js'
 import {tickFun,pen,inkFor} from './eglence.js'
@@ -22,19 +23,33 @@ export const closeRoom=()=>{if(!room)return false;for(const w of room.links)w.se
 function openRoom(code){
  let old=null;try{old=JSON.parse(read('orman-oda-'+code))}catch{}
  const r={g:old?.g||roomState(),code:old?code:key(),keys:old?.keys||[],peers:[],cleanup:[],links:new Set(),invite:''}
- upgrade(r.g)
+ r.games=old?.games||{};r.where=old?.where||[];r.mine=0
+ if(!TABLE.includes(r.g.mode)&&r.g.mode!=='heroes'){reset(r.g);r.g.mode='animals'}
+ const at=i=>r.games[r.where[i]]||r.g,all3=()=>[r.g,...Object.values(r.games)]
+ const inside=(g,fn)=>{const m=at(r.mine);if(g===m||solo.on)return fn();context(g);try{return fn()}finally{context(at(r.mine))}} // öbür oturumun eşya düzeniyle çalış, sonra kendi düzenine dön
+ all3().forEach(upgrade)
  if(r.g.mode==='heroes')r.g.mode='animals'
  if(r.g.mode==='custom')try{r.pics=JSON.parse(read('orman-resimler'))}catch{}
  r.deck=w=>{if(r.g.mode==='custom')r.pics?.forEach((pic,i)=>w.send(JSON.stringify({type:'deck',i,pic})))}
- const all=m=>{const t=JSON.stringify(m);r.peers.forEach(w=>w?.send(t))}
- setInterval(()=>{if(!solo.on)tidy(r.g,all)},1000)
- setInterval(()=>{if(tickHide(r.g)||tickRace(r.g,enter))r.sync()},500)
- const step=i=>{const p=r.g.people[i];if(p)all({type:'move',index:i,x:+p.x.toFixed(3),z:+p.z.toFixed(3),y:p.y||0,yaw:+(p.yaw||0).toFixed(2),pitch:0,walk:!!p.walk,run:!!p.run,low:false,pose:0,hover:-1})}
- setInterval(()=>{if(tickFun(r.g,{move:step,hit:(i,j)=>play(r.g,i,{type:'slap',id:j,part:1},all),all}))r.sync()},100)
- r.g.people.forEach((p,i)=>{if(p){p.online=false;r.cleanup[i]=setTimeout(()=>r.drop(i),75000)}})
- const save=()=>{try{sessionStorage.setItem('orman-oda-'+r.code,JSON.stringify({g:r.g,keys:r.keys}))}catch{}}
- r.sync=()=>{save();r.peers.forEach((w,i)=>w?.send(JSON.stringify({type:'state',invite:r.invite,game:view(r.g,i)})))}
- r.drop=i=>{if(!r.g.people[i])return;clearTimeout(r.cleanup[i]);r.keys[i]=null;r.peers[i]=null;drop(r.g,i);leave(r.g,i);r.sync()}
+ const allIn=g=>m=>{const t=JSON.stringify(m);r.peers.forEach((w,i)=>{if(w&&at(i)===g)w.send(t)})}
+ setInterval(()=>{if(!solo.on)for(const g of all3())inside(g,()=>tidy(g,allIn(g)))},1000)
+ setInterval(()=>{for(const g of Object.values(r.games))if(inside(g,()=>tickHide(g)||tickRace(g,enter)))r.close(g.sid)?r.sync():r.sync(g)},500)
+ const step=(g,all)=>i=>{const p=g.people[i];if(p)all({type:'move',index:i,x:+p.x.toFixed(3),z:+p.z.toFixed(3),y:p.y||0,yaw:+(p.yaw||0).toFixed(2),pitch:0,walk:!!p.walk,run:!!p.run,low:false,pose:0,hover:-1})}
+ setInterval(()=>{for(const g of Object.values(r.games)){const all=allIn(g);if(inside(g,()=>tickFun(g,{move:step(g,all),hit:(i,j)=>play(g,i,{type:'slap',id:j,part:1},all),all})))r.close(g.sid)?r.sync():r.sync(g)}},100)
+ for(const g of all3())g.people.forEach((p,i)=>{if(p&&!p.bot){p.online=false;r.cleanup[i]=setTimeout(()=>r.drop(i),75000)}})
+ const save=()=>{try{sessionStorage.setItem('orman-oda-'+r.code,JSON.stringify({g:r.g,games:r.games,where:r.where,keys:r.keys}))}catch{}}
+ r.sync=g=>{ // g verilirse yalnızca o oyundakilere
+  save();const rooms={};for(const k in r.games)rooms[k]=r.games[k].people.filter(p=>p&&!p.bot).map(p=>p.name)
+  r.peers.forEach((w,i)=>{const q=at(i);if(w&&(!g||q===g)&&q.people[i])w.send(JSON.stringify({type:'state',invite:r.invite,game:{...view(q,i),rooms}}))})}
+ r.close=k=>{ // oyun bitti: herkes durağın yanına döner
+  const q=r.games[k];if(!q||!over(q))return false;context(r.g)
+  q.people.forEach((p,i)=>{if(p&&!p.bot){r.where[i]='';goHome(r.g,q,i)}});delete r.games[k];context(at(r.mine));return true}
+ r.station=(i,k)=>{ // halkadan başlat ya da süren oyuna katıl
+  if(!stops[k]||r.where[i])return;const p=r.g.people[i];if(stopAt(p.x,p.z)!==k)throw Error('Önce halkaya gir.')
+  if(r.games[k])inside(r.games[k],()=>joinGame(r.g,r.games[k],i));else{const q=openGame(r.g,k,i);r.games[k]=q;upgrade(q);q.people.forEach((o,n)=>{if(o&&!o.bot)r.where[n]=k})}
+  r.where[i]=k;context(at(r.mine));r.sync();const m=inkFor(r.games[k]);if(m)r.peers[i]?.send(JSON.stringify(m))}
+ r.exit=i=>{const k=r.where[i],q=r.games[k];if(!q)return;inside(q,()=>quit(r.g,q,i));r.where[i]='';r.close(k);context(at(r.mine));r.sync()}
+ r.drop=i=>{const g=at(i),k=r.where[i];if(!g.people[i])return;clearTimeout(r.cleanup[i]);r.keys[i]=null;r.peers[i]=null;inside(g,()=>{drop(g,i);leave(g,i)});r.where[i]='';if(k)r.close(k);r.sync()}
  r.attach=ws=>{
   let index=-1,t=0,count=0,frame=0;r.links.add(ws)
   ws.heard=data=>{
@@ -47,28 +62,33 @@ function openRoom(code){
     if(index<0){
      if(a.type!=='join')return
      let i=typeof a.token==='string'&&a.token?r.keys.indexOf(a.token):-1
-     if(i<0||!r.g.people[i]){i=enter(r.g,a.name);r.keys[i]=key()}
+     if(i<0||!at(i).people[i]){for(i=0;i<MAX&&all3().some(g=>g.people[i]);)i++;r.where[i]='';enter(r.g,a.name,false,i);r.keys[i]=key()}
+     if(ws.own)r.mine=i
      index=i;clearTimeout(r.cleanup[i])
      const was=r.peers[i];r.peers[i]=ws;was?.close(4001)
-     r.g.people[i].online=true
-     ws.send(JSON.stringify({type:'hello',code:r.code,token:r.keys[i],invite:r.invite}));r.deck(ws);r.sync();const k=inkFor(r.g);if(k)ws.send(JSON.stringify(k));return
+     at(i).people[i].online=true
+     ws.send(JSON.stringify({type:'hello',code:r.code,token:r.keys[i],invite:r.invite}));r.deck(ws);r.sync();const k=inkFor(at(i));if(k)ws.send(JSON.stringify(k));return
     }
     if(r.peers[index]!==ws)return
+    const G=at(index),all=allIn(G),k=r.where[index];if(!G.people[index])return
     if(a.type==='move'){
-     if(now<frame)return;frame=now+34+r.links.size*5;moving(r.g,index,a)
-     const {x,z,y,yaw,pitch,walk,run,low,pose,hover}=r.g.people[index],m=JSON.stringify({type:'move',index,x,z,y,yaw,pitch,walk,run,low,pose,hover})
-     r.peers.forEach((w,i)=>{if(i!==index&&w&&!w.busy?.())w.send(m)});return
+     if(now<frame)return;frame=now+34+r.links.size*5;inside(G,()=>moving(G,index,a))
+     const {x,z,y,yaw,pitch,walk,run,low,pose,hover}=G.people[index],m=JSON.stringify({type:'move',index,x,z,y,yaw,pitch,walk,run,low,pose,hover})
+     r.peers.forEach((w,i)=>{if(i!==index&&w&&at(i)===G&&!w.busy?.())w.send(m)});return
     }
-    if(a.type==='pen'){pen(r.g,index,a,all);return}
-    if(acts.includes(a.type)){play(r.g,index,a,all);return}
+    if(a.type==='pen'){pen(G,index,a,all);return}
+    if(a.type==='station'){r.station(index,a.k);return}
+    if(a.type==='out'){r.exit(index);return}
+    if(acts.includes(a.type)){inside(G,()=>play(G,index,a,all));return}
     if(a.type==='leave'){r.drop(index);ws.close(1000);return}
-    if(a.type==='boot'){if(index===r.g.host&&Number.isInteger(a.id)&&r.g.people[a.id]?.online===false)r.drop(a.id);return}
-    apply(r.g,index,a);r.sync()
+    if(a.type==='boot'){if(index===r.g.host&&Number.isInteger(a.id)&&at(a.id).people[a.id]?.online===false)r.drop(a.id);return}
+    if(a.type==='restart'&&!k&&index===r.g.host)r.where.forEach((q,i)=>{if(q)r.exit(i)}) // oda sahibi her şeyi sıfırlarsa duraklar da kapanır
+    inside(G,()=>apply(G,index,a));if(k&&r.close(k))r.sync();else r.sync(G)
    }catch(e){ws.send(JSON.stringify({type:'error',text:String(e.message).slice(0,128)}))}
   }
   ws.gone=()=>{
    r.links.delete(ws);if(index<0||r.peers[index]!==ws)return
-   const i=index;r.g.people[i].online=false;r.peers[i]=null;r.sync()
+   const i=index,p=at(i).people[i];if(p)p.online=false;r.peers[i]=null;r.sync()
    r.cleanup[i]=setTimeout(()=>r.drop(i),75000)
   }
  }
@@ -96,7 +116,7 @@ export function link(code){
  const up=()=>{ws.readyState=1;ws.onopen?.()},down=c=>{if(ws.readyState===3)return;ws.readyState=3;ws.onclose?.({code:c||1006})}
  if(hosting(code)){ // kendi odam: araya ağ girmez
   room??=openRoom(code)
-  const far={send:m=>setTimeout(()=>{if(ws.readyState===1)ws.onmessage?.({data:m})}),close:c=>{far.gone();down(c)}}
+  const far={own:true,send:m=>setTimeout(()=>{if(ws.readyState===1)ws.onmessage?.({data:m})}),close:c=>{far.gone();down(c)}}
   room.attach(far)
   ws.send=m=>far.heard(m);ws.close=()=>{if(ws.readyState!==3){far.gone();down(1000)}}
   setTimeout(up);return ws

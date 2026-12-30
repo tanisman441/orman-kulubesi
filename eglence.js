@@ -173,7 +173,7 @@ export function funView(g,i){
 }
 export function playFun(g,i,a){
  const F=g.fun,type=a.type
- if(type==='again'&&i===g.host&&F.stage==='end'){startFun(g,F.k);return}
+ if(type==='again'&&F.stage==='end'){startFun(g,F.k);return}
  if(F.k==='draw'){
   if(type==='word'&&F.stage==='pick'&&F.by===i&&F.words[a.id])choose(g,a.id)
   if(type==='skipword'&&F.stage==='draw'&&F.by===i){show(g)}

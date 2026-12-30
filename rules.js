@@ -66,10 +66,12 @@ export const spawns=[[1.62,4.76],[-3.58,2.44],[3.32,-1.83],[-3.25,-1.1]]
 export const colors=['#ef8c39','#92c74c','#69cbd8','#fc9d9b','#c79be8','#f4d35e','#8fd6a5','#e5738a','#8ea9f0','#d9a679','#b8c2cc','#e8e07a']
 export const MAX=30 // odadaki kişi; masada 4 koltuk var, gerisi ayakta izler
 export function roomState(mode='animals'){const g={mode,people:[null,null,null,null],host:0,phase:'lobby',turn:0,history:[],log:[],pending:null,step:0,round:1,winner:null,seq:0,items:null};if(mode==='celebs')deal(g);if(mode==='hide')g.hide=lobbyHide();return g}
-export function enter(g,name,bot=false){
- let i=g.people.indexOf(null)
- if(i<0)i=g.people.length
- if(i>=MAX)throw Error('Kulübe çok kalabalık. Biri çıkınca tekrar dene.')
+export function enter(g,name,bot=false,slot=-1){
+ let i=slot>=0?slot:g.people.indexOf(null)
+ if(bot&&g.sid)for(i=MAX;g.people[i];)i++ // duraktaki botlar, gerçek kişilerin numarasını almaz
+ else if(i<0)i=g.people.length
+ while(g.people.length<i)g.people.push(null)
+ if(i>=MAX&&!(bot&&g.sid))throw Error('Kulübe çok kalabalık. Biri çıkınca tekrar dene.')
  let [x,z]=spawns[i%4]
  for(let n=0;n<40&&i>3;n++){const u=x+Math.random()*2.4-1.2,v=z+Math.random()*2.4-1.2;if(clear(u,v)){x=u;z=v;break}}
  g.people[i]={name:clean(name)||'Misafir '+(i+1),x,z,yaw:Math.atan2(x,z),pitch:0,walk:false,sit:bot,seat:bot?1:null,bot,online:true,closed:[],score:0,emote:null,ready:false}
@@ -123,6 +125,7 @@ function start(g){
  g.step++
 }
 import {AZ,LANES} from './pist.js'
+import {stops,stand} from './duraklar.js'
 const fail=msg=>{throw Error(msg)}
 function next(g){let l=order(g);return l[(l.indexOf(g.turn)+1)%l.length]}
 function note(g,item){item.n=++g.notes||(g.notes=1);g.history.push(item);if(g.history.length>64)g.history.shift()}
@@ -139,7 +142,17 @@ export function apply(g,i,a){
  }
  if(type==='name'){p.name=clean(a.name)||p.name;return}
  if(type==='look'){p.look=cleanLook(a.look);return}
- if(type==='lobby'){if(i!==g.host)fail('Lobiye yalnızca oda sahibi dönebilir.');reset(g);return}
+ if(type==='team'){p.team=a.team===0||a.team===1?a.team:null;return}
+ if(type==='raceset'){g.raceSet={fmt:a.fmt===2?2:1,to:[3,5,10].includes(a.to)?a.to:3};return}
+ if(type==='funset'){g.funSet={to:[3,5,7].includes(a.to)?a.to:3,laps:[1,2,3].includes(a.laps)?a.laps:2};return}
+ if(type==='goto'){ // oyun listesinden yanına git
+  if(g.sid)return
+  if(jailed(p))fail('Kafestesin! Kapı yalnızca dışarıdan açılır.')
+  free(g,i);if(p.sit){if(g.phase==='lobby'){p.sit=false;p.seat=null}else p.up=true}
+  const q=stops[a.k]?stand(a.k,i):place(...spawns[i%4]);if(q){[p.x,p.z]=q;if(q[2]!=null)p.yaw=q[2]}
+  p.epoch=(p.epoch||0)+1;return
+ }
+ if(type==='lobby'){if(i!==g.host&&!p.sit)fail(g.sid?'Oyunu başlatan kişi bitirebilir. Sen Çık ile ayrılabilirsin.':'Bitirmek için masada olmalısın.');reset(g);return}
  if(type==='film'){playFilm(g,i,a);return}
  if(type==='unstick'){
   if(role(g,i)==='seeker'&&g.hide.stage==='hide')return
@@ -159,7 +172,7 @@ export function apply(g,i,a){
  if(g.phase==='lobby'){
   if(type==='sit'){if(jailed(p))fail('Kafestesin! Kapı yalnızca dışarıdan açılır.');if(p.sit){p.sit=false;p.seat=null}else sitDown(g,p);return}
   if(type==='mode'){
-   if(i!==g.host)fail('Desteyi oda sahibi seçer.')
+   if(i!==g.host&&!p.sit)fail('Oyunu seçmek için masaya otur.')
    if(!['animals','celebs','uno','party','hide','race',...Object.keys(FUN)].includes(a.mode))fail('Geçersiz oyun modu.')
    if(g.mode!==a.mode){
     g.mode=a.mode;delete g.names;delete g.qs
@@ -169,11 +182,8 @@ export function apply(g,i,a){
    }
    return
   }
-  if(type==='team'){p.team=a.team===0||a.team===1?a.team:null;return}
-  if(type==='raceset'){if(i!==g.host)fail('Yarışı oda sahibi ayarlar.');g.raceSet={fmt:a.fmt===2?2:1,to:[3,5,10].includes(a.to)?a.to:3};return}
-  if(type==='funset'){if(i!==g.host)fail('Oyunu oda sahibi ayarlar.');g.funSet={to:[3,5,7].includes(a.to)?a.to:3,laps:[1,2,3].includes(a.laps)?a.laps:2};return}
   if(type==='start'){
-   if(i!==g.host)fail('Oyunu oda sahibi başlatır.')
+   if(i!==g.host&&!p.sit)fail('Başlatmak için masaya otur.')
    if(FUN[g.mode]){if(g.people.filter(q=>q&&q.online).length<2)fail(FUN[g.mode]+' için en az iki kişi gerekli.');fresh(g);startFun(g,g.mode);return}
    if(g.mode==='race'){fresh(g);startRace(g,enter);return}
    if(g.mode==='hide'){

@@ -21,6 +21,8 @@ import {FUN,funOn,kind,alive,inYard,penX} from './eglence.js'
 import {SZ,BZ,BW,BH,BY,RINK,POOL,radius,setRing,facing} from './arena.js'
 import {atelier,rink,bombModel} from './sahne.js'
 import {SIZES} from './cizim.js'
+import {stopSigns} from './tabela.js'
+import {stops,stopAt} from './duraklar.js'
 const $=id=>document.getElementById(id)
 export function world({state,go,send,pick,seat,act,sound,ink}){
  const canvas=$('world'),scene=new T.Scene(),camera=new T.PerspectiveCamera(61,1,.03,54)
@@ -60,7 +62,7 @@ export function world({state,go,send,pick,seat,act,sound,ink}){
  const things=props(scene),gloves=[],star=stars(scene),hearts=stars(scene,true),splash=stars(scene,false,0xa9e6ff),wetBefore=[],held3=new Map(),flying=new Map(),slaps=[],later=[],v1=new T.Vector3(),v2=new T.Vector3(),ghost={hurt:0,face:0,marks:[]}
  // Çiz Bakalım, Bomba Kimde, Buz Pisti Sumo
  let atl=null,ice=null,bomb=null,page=-1,wasPen=false,pressing=false,buf=[],bufNew=false,bufAt=0,lp=null,tickAt=0,pushAt=0;const gv={x:0,z:0},brush={c:0,w:1}
- const yaw0=g=>z>290?facing(x,z):z>190?Math.abs(x)>8?Math.sign(x)*PI/2:PI:kind(g)==='bomb'?g.people[g.you].yaw:Math.atan2(x,z)
+ const yaw0=g=>z>290?facing(x,z):z>190?Math.abs(x)>8?Math.sign(x)*PI/2:PI:kind(g)==='bomb'||!g.sid&&stopAt(x,z)?g.people[g.you].yaw:Math.atan2(x,z)
  const painting=()=>{const g=state();return kind(g)==='draw'&&g.fun.stage==='draw'&&g.fun.by===g.you}
  const atBoard=()=>{const g=state();return kind(g)==='draw'&&['pick','draw'].includes(g.fun.stage)&&g.fun.by===g.you}
  const funNow=g=>(Date.now()+skew-g.fun.t0)/1000
@@ -83,7 +85,7 @@ export function world({state,go,send,pick,seat,act,sound,ink}){
   if(e.k==='splash'){sound('splash',...s);if(p){v1.set(p.x,0,p.z);splash.burst(v1.clone(),24)}}
   if(e.k==='point'||e.k==='champ')later.push({t:now+.6,go:()=>{sound('win');over(e.k==='champ'?28:16)}})
  }
- const puffs=[];function puff(at,k){const m=new T.Mesh(new T.SphereGeometry(1,16,12),new T.MeshBasicMaterial({color:['#ffd25a','#ff7a2a','#57504e'][k],transparent:true,opacity:.85,depthWrite:false,toneMapped:false}));m.position.set(at[0]+.3*(k-1),at[1]+.25*k,at[2]);scene.add(m);puffs.push({m,t:now,s:1.1+.35*k})}
+ const signs=stopSigns(scene),puffs=[];function puff(at,k){const m=new T.Mesh(new T.SphereGeometry(1,16,12),new T.MeshBasicMaterial({color:['#ffd25a','#ff7a2a','#57504e'][k],transparent:true,opacity:.85,depthWrite:false,toneMapped:false}));m.position.set(at[0]+.3*(k-1),at[1]+.25*k,at[2]);scene.add(m);puffs.push({m,t:now,s:1.1+.35*k})}
  let isle=null,rr=runner(),chargeAt=0
  const laneNow=()=>{const g=state();return racing(g)?g.race.lanes[g.you]:undefined}
  const raceClock=g=>(Date.now()+skew-g.race.t0)/1000
@@ -519,9 +521,10 @@ export function world({state,go,send,pick,seat,act,sound,ink}){
   }
   const mineNow=g.uno&&g.turn===g.you&&g.phase==='play'?myCards():null
   for(let i=0;i<buddies.length;i++){
+   if(!buddies[i])continue
    let p=g.people[i]
    if(p&&i!==g.you&&p.walk&&!part)knocks.sway(p.x,p.z,dt*(p.run?9:4))
-   if(!p&&i===1&&g.phase==='lobby'&&g.people.filter(Boolean).length===1&&g.you===0)p={name:'Fındık · Bot',hurt:ghost.hurt,face:ghost.face,marks:ghost.marks,sit:true,seat:atTable(me)&&me.seat===1?0:1,yaw:.51*sin(t*.82),pitch:.09}
+   if(!p&&i===1&&!g.sid&&g.phase==='lobby'&&g.people.filter(Boolean).length===1&&g.you===0&&!Object.keys(g.rooms||{}).length)p={name:'Fındık · Bot',hurt:ghost.hurt,face:ghost.face,marks:ghost.marks,sit:true,seat:atTable(me)&&me.seat===1?0:1,yaw:.51*sin(t*.82),pitch:.09}
    if(p){p.holding=(g.items||[]).some(o=>o.by===i)||fk==='bomb'&&F.by===i||fk==='draw'&&F.stage==='draw'&&F.by===i;const h=holder(i);p.carried=h>=0;if(h>=0&&i!==g.you){const at=carry(h===g.you?self():g.people[h],g.people[h].hold);p.x=at[0];p.z=at[2];p.y=Math.max(0,at[1]-ground(at[0],at[2]))}}
    if(rc&&p&&g.race.bots[i]){p={...p,...botAt(g.race,i,Date.now()+skew)};p.holding=p.z>AZ+isle.E&&!p.walk}
    const b=buddies[i];b.update(running(g)&&p?.prop!=null?null:i===g.you?tp?{...me,self:true,x,z,y,yaw,pitch,walk,run,low,pose,holding:p.holding,carried:carrier>=0}:null:p,t,dt,just)
@@ -543,6 +546,7 @@ export function world({state,go,send,pick,seat,act,sound,ink}){
    }
   }
   hunt.update(g,t,dt,{x,z,y,yaw,walk})
+  {const v=!g.sid&&camera.position.z<100;if(signs.root.visible!==v){signs.root.visible=v;renderer.shadowMap.needsUpdate=true}if(v){const c={};g.people.forEach((p,i)=>{if(!p||p.sit)return;const k=i===g.you?stopAt(x,z):stopAt(p.x,p.z);if(k)c[k]=(c[k]||0)+1});signs.update(t,g.rooms,c)}}
   if(bomb){ // taşıyanın başının üstünde; bendeyse elimde
    const b=fk==='bomb'&&F.by>=0?buddies[F.by]:null,own=b&&F.by===g.you&&!tp;bomb.g.visible=!!b&&(own||b.root.visible)
    if(b){const left=(F.ends-Date.now()-skew)/1000;bomb.update(t,left);camera.updateMatrixWorld()
@@ -609,6 +613,7 @@ export function world({state,go,send,pick,seat,act,sound,ink}){
   rests.forEach((q,j)=>{const l=Math.hypot(q[0]-x,q[1]-z);if(l<far&&!g.people.some(p=>p&&p.rest===j)&&!(q[4]!=null&&g.tips?.[q[4]])){far=l;k=j}});return k},
   pen(m){const g=state();if(!atl||kind(g)!=='draw'||m.page!==g.fun.page||g.fun.by===g.you)return;atl.add(m)},ink(m){const g=state();if(atl&&kind(g)==='draw'&&m.page===g.fun.page)atl.load(m.list)},
   brush,penOp(op){if(!painting())return;flush();if(op==='undo'&&!atl.list.length)return;ink({type:'pen',page:state().fun.page,op});atl.add({op},true)},still(){keys.clear()},get atl(){return atl},
+  spot(){const g=state(),me=g.people[g.you];if(g.sid)return '';if(me.sit)return 'masa';return stopAt(x,z)||(z<6&&Math.hypot(x,z)<5.6?'masa':'')},
   sync,deck,fx,event,hunt,slap,lock,unlock,menu,jump(){keys.add('Space')},crouch(){held=!held;return held},view(){third=!third},dbg:{aimBody,aimWand,aimRay,get v(){return {x,y,z,yaw,pose,tp,low,run,dist,rr}},look(a,b){yaw=a;pitch=b},get isle(){return isle},buddies,camera,go(a,b,c=yaw,d=0){x=a;z=b;yaw=c;pitch=d}}}
 }
 
