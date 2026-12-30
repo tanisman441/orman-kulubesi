@@ -118,3 +118,6 @@ kbd{font:inherit;font-size:.72em;min-width:1.5em;padding:.12em .3em;border-radiu
 #modebar #party.selected{background:linear-gradient(#ffe0b0,#ff9e57);color:#5a2508}
 #app.kino #mission,#app.kino #hint{opacity:0;pointer-events:none}
 #app.kino #modebar{visibility:hidden}
+#modebar #hide.selected{background:linear-gradient(#e6d3ff,#ab84ea);color:#2f1458}
+#blind{position:absolute;inset:0;z-index:1;display:grid;place-content:center;justify-items:center;gap:.4em;background:radial-gradient(circle,#2c1a3a,#0d0713 75%);color:#fff1ca;font-size:1.6em;text-align:center;pointer-events:none}#blind span{font-size:3.4em}#blind[hidden]{display:none}
+#app.hunt #cross{display:block}#app.hunt.aim #cross{transform:scale(1.7);background:#ffc34d}

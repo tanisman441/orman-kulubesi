@@ -121,7 +121,7 @@ export function knockables(scene){
   batch(b);const soft=[];b.traverse(q=>{if(q.material?.transparent)soft.push(q)})
   return {m,o,b,soft,fall:0,v:0,a:0,down:false,sx:0,sv:0}
  }),axis=new T.Vector3(),off=new T.Vector3()
- return {sway(x,z,k=1){for(const q of list)if(!q.down&&Math.hypot(x-q.m.x,z-q.m.z)<q.m.r+.62)q.sv+=k},
+ return {list,sway(x,z,k=1){for(const q of list)if(!q.down&&Math.hypot(x-q.m.x,z-q.m.z)<q.m.r+.62)q.sv+=k},
  update(tips,dt,t,wait,held){
   let moving=false
   list.forEach((q,i)=>{

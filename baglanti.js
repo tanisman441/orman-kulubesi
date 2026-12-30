@@ -1,6 +1,7 @@
 // Oda, davet edenin sekmesinde yaşar (server.mjs'in tarayıcı karşılığı). Arkadaşlar PeerJS ile doğrudan ona bağlanır.
 // link({code, token, onroom}) WebSocket gibi davranan bir nesne verir: send, close, onopen, onmessage, onclose.
 import {roomState,enter,leave,apply,view,moving,active} from './rules.js'
+import {tickHide} from './sakla.js'
 import {acts,play,tidy,upgrade,drop} from './saka.js'
 const PRE='orman-kulubesi-tr1-',key=()=>[...crypto.getRandomValues(new Uint8Array(9))].map(b=>b.toString(16).padStart(2,'0')).join('')
 const read=k=>{try{return sessionStorage.getItem(k)}catch{return null}}
@@ -25,6 +26,7 @@ function openRoom(code){
  r.deck=w=>{if(r.g.mode==='custom')r.pics?.forEach((pic,i)=>w.send(JSON.stringify({type:'deck',i,pic})))}
  const all=m=>{const t=JSON.stringify(m);r.peers.forEach(w=>w?.send(t))}
  setInterval(()=>{if(!solo.on)tidy(r.g,all)},1000)
+ setInterval(()=>{if(tickHide(r.g))r.sync()},500)
  r.g.people.forEach((p,i)=>{if(p){p.online=false;r.cleanup[i]=setTimeout(()=>r.drop(i),75000)}})
  const save=()=>{try{sessionStorage.setItem('orman-oda-'+r.code,JSON.stringify({g:r.g,keys:r.keys}))}catch{}}
  r.sync=()=>{save();r.peers.forEach((w,i)=>w?.send(JSON.stringify({type:'state',invite:r.invite,game:view(r.g,i)})))}

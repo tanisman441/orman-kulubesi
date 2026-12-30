@@ -39,8 +39,10 @@ const solid=[[0,0,1.75],...angles.map(a=>[sin(a)*2,cos(a)*2,.54]),[-4.65,-.89,.6
  [-4,12.5,.62],[4,12.5,.62],[-10.4,12.5,.95],[...pedestal,.3],[...grill,.45],[...parasol,.55],...trees.map(([x,z])=>[x,z,.38])]
 // devrilenlerin yeri asayla değişebilir; engel de onunla taşınır
 const homes=movers.map(m=>[m.x,m.z,m.y,m.h]),marks=movers.map(m=>{const on=m.y===0&&(m.z>6||m.k==='chair'),e=[on?m.x:999,m.z,m.k==='chair'?.42:m.r*.8];solid.push(e);return [e,on]})
+let lost=new Set() // saklambaçta patlatılanlar
+export const applyGone=a=>{lost=new Set((a||[]).filter(k=>k>999).map(k=>k-1000))}
 export function applyMoved(o){
- movers.forEach((m,j)=>{const q=o?.[j],[hx,hz,hy,hh]=homes[j];[m.x,m.z]=q||[hx,hz];m.y=q?0:hy;m.h=hh-hy+m.y;m.a2=q?.[2];const [e,on]=marks[j];e[0]=q||on?m.x:999;e[1]=m.z;rests.forEach(r=>{if(r[4]===j){r[0]=m.x;r[1]=m.z;r[2]=q?q[2]:m.a}})})
+ movers.forEach((m,j)=>{const q=o?.[j],[hx,hz,hy,hh]=homes[j];[m.x,m.z]=q||[hx,hz];m.y=q?0:hy;m.h=hh-hy+m.y;m.a2=q?.[2];const [e,on]=marks[j];e[0]=!lost.has(j)&&(q||on)?m.x:999;e[1]=m.z;rests.forEach(r=>{if(r[4]===j){r[0]=m.x;r[1]=m.z;r[2]=q?q[2]:m.a}})})
 }
 // dikdörtgen engeller: x0, x1, z0, z1
 const blocks=[...sofas.slice(3).map(([x,z,a,two])=>{const s=abs(cos(a))>.5,w=two?1.36:.72;return s?[x-w,x+w,z-.7,z+.7]:[x-.7,x+.7,z-w,z+w]}),
