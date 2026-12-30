@@ -51,6 +51,10 @@ export const applyCage=v=>{cage.shut=!!v}
 export const inCage=(x,z)=>abs(x-cage.x)<cage.r&&abs(z-cage.z)<cage.r
 export const jailed=p=>cage.shut&&inCage(p.x,p.z)&&!atTable(p)&&!(p.rest>=0)
 const bars=(x,z)=>{const dx=x-cage.x,dz=z-cage.z,d=Math.max(abs(dx),abs(dz));return d>cage.r-.3&&d<cage.r+.3&&!(!cage.shut&&dz<0&&abs(dx)<.4)}
+export function offBars(x,z){ // kapı kapanınca parmaklığa denk gelen: içerideki içeri, dışarıdaki dışarı kayar
+ if(!cage.shut||!bars(x,z))return [x,z]
+ const dx=x-cage.x,dz=z-cage.z,d=Math.max(abs(dx),abs(dz)),k=(d<cage.r?.85:cage.r+.36)/d;return [cage.x+dx*k,cage.z+dz*k]
+}
 export const inside=(x,z,r=0,y=0)=>rooms.some(([a,b,c,d])=>x>a+.15+r&&x<b-.15-r&&z>c+.15+r&&z<d-.15-r)||outside(x,z,r)||
  y<2.6&&doors.some(([a,b,s])=>{const [u,v]=s?[z-b,x-a]:[x-a,z-b];return abs(u)<.95-r&&abs(v)<.5+r})
 export function clear(x,z){

@@ -3,7 +3,7 @@ import {room} from './room.js'
 import {table,board,makeDeck} from './deck.js'
 import {friend} from './friends.js'
 import {ids} from './rules.js'
-import {angles,clear,inside,atTable,rests,movers,exit,ground,inPool,outside,tramp,carry,applyMoved,applyCage,cage,inCage} from './harita.js'
+import {angles,clear,inside,atTable,rests,movers,exit,ground,inPool,outside,tramp,carry,applyMoved,applyCage,cage,inCage,offBars} from './harita.js'
 import {annex,knockables} from './odalar.js'
 import {yard} from './bahce.js'
 import {cinema} from './sinema.js'
@@ -100,7 +100,7 @@ export function world({state,send,pick,seat,act,sound}){
   movers.forEach((m,k)=>put('m',k,m.x,m.y+(m.h-m.y)/2,m.z,Math.max(.3,m.r),{pot:'Saksı',lamp:'Lamba',chair:'Sandalye'}[m.k]))
   return best
  }
- let kickAt=0,pushed=0
+ let kickAt=0
  const nearCage=()=>{const dx=cage.x-x,dz=cage.z-z,l=Math.hypot(dx,dz);return inCage(x,z)?cage.shut:l<3&&(dx*-sin(yaw)+dz*-cos(yaw))/l>.55}
  function kickBall(power){ // önündeki topa vur
   const g=state();for(const k of [16,17]){const o=g.items?.[k],m=things[k].position;if(!o||o.by>=0)continue
@@ -120,14 +120,6 @@ export function world({state,send,pick,seat,act,sound}){
   if(hitAt){best=hitAt.i;part=hitAt.part;const v=buddies[best].parts[part].o.worldToLocal(hitAt.at.clone());pt=[v.x,v.y,v.z].map(n=>+n.toFixed(3))}
   if(kind==='slap'&&!atTable(me)&&!(hitAt&&hitAt.s<100)&&kickBall(2))return
   if(kind==='slap'&&!atTable(me)&&!(hitAt&&hitAt.s<100)&&nearCage()){if(inCage(x,z))sound('knock');else act('cage');return}
-  camera.getWorldDirection(v2);const from=atTable(me)?camera.position.clone():new T.Vector3(x,1.6+y,z)
-  if(tp)v2.y=0,v2.normalize()
-  buddies.forEach((b,i)=>{
-   if(i===g.you||!b.root.visible)return
-   b.head.getWorldPosition(v1);const d=v1.distanceTo(from);if(!atTable(me)&&d>2.7)return
-   if(tp)v1.y=from.y
-   const c=v1.sub(from).normalize().dot(v2);if(c>top){top=c;best=i}
-  })
   if(best>=0&&!g.people[best]){ghost.hurt=Math.max(0,Math.min(100,ghost.hurt+(kind==='kiss'?-14:9)));ghost.marks=kind==='kiss'?ghost.marks.slice(2):[...ghost.marks,[part,...pt]].slice(-10);if(kind==='kiss'||!part)ghost.face=Math.max(0,Math.min(100,ghost.face+(kind==='kiss'?-14:9)));fx({kind,from:g.you,to:best,part,pt});return}
   if(best<0&&kind==='slap'&&!atTable(me)){ // önünde devrilecek eşya var mı
    let k=-1,far=1.9;movers.forEach((m,j)=>{const dx=m.x-x,dz=m.z-z,l=Math.hypot(dx,dz)-m.r;if(l<far&&(dx*-sin(yaw)+dz*-cos(yaw))/(l+m.r)>.72){far=l;k=j}})
@@ -158,7 +150,8 @@ export function world({state,send,pick,seat,act,sound}){
   }
   if(a.kind==='grab')sound('pop')
   if(a.kind==='wand')sound('win')
-  if(a.kind==='cage'){sound('knock');const m=a.at[state().you];if(m&&m[2]!==pushed){pushed=m[2];if(!(state().people[state().you].rest>=0)&&!clear(x,z)){x=m[0];z=m[1]}}}
+  if(a.kind==='cage')sound('knock')
+  if((a.kind==='cage'||a.kind==='drop')&&!atTable(state().people[state().you])&&!(state().people[state().you].rest>=0))[x,z]=offBars(x,z)
   if(a.kind==='drop'){
    sound('pop');if(a.t==='p'&&a.k===state().you&&a.at){[x,z]=a.at;prevG=ground(x,z)}
    if(a.path){flying.set(a.id,{path:a.path,t:now});if(a.hits.length)later.push({t:now+a.hits[1],go:()=>hit(a.hits[0],a.from,.7)})}
