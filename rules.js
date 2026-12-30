@@ -4,6 +4,7 @@ import {newWord,playParty,after} from './parti.js'
 import {lobbyHide,startHide,playHide,leaveHide,running,role} from './sakla.js'
 import {racing,startRace,playRace,endRace,leaveRace,setOf} from './parkur.js'
 import {playFilm} from './film.js'
+import {FUN,funOn,kind,funView,startFun,playFun,leaveFun,talk,spot as funSpot,inYard} from './eglence.js'
 import {dealStars,shuffle,starQuestions} from './unluler.js'
 export const animals='Kaplan Fil Tavşan Kurbağa Aslan Panda Civciv Tilki Domuz Koala Zürafa Penguen Ayı Timsah Kedi Maymun İnek Fare Köpek Baykuş Arı Koyun Geyik Balık'.split(' ')
 
@@ -73,6 +74,7 @@ export function enter(g,name,bot=false){
  for(let n=0;n<40&&i>3;n++){const u=x+Math.random()*2.4-1.2,v=z+Math.random()*2.4-1.2;if(clear(u,v)){x=u;z=v;break}}
  g.people[i]={name:clean(name)||'Misafir '+(i+1),x,z,yaw:Math.atan2(x,z),pitch:0,walk:false,sit:bot,seat:bot?1:null,bot,online:true,closed:[],score:0,emote:null,ready:false}
  if(racing(g)&&!bot){const p=g.people[i];p.x=10;p.z=AZ+2+Math.random()*3;p.yaw=Math.PI/2}
+ if(funOn(g)&&!bot)funSpot(g,i,true)
  return i
 }
 export function active(g){return g.people.map((p,i)=>p?i:-1).filter(i=>i!==-1)}
@@ -83,8 +85,9 @@ function sitDown(g,p){ // en yakın boş koltuk
  p.sit=true;p.up=false;p.rest=-1;p.seat=free[0];p.walk=false;p.closed=[];p.ready=false
 }
 export function reset(g){
- const hid=g.mode==='hide',raced=!!g.race
- if(raced)endRace(g)
+ const hid=g.mode==='hide',raced=!!g.race||!!g.fun
+ if(g.race)endRace(g)
+ delete g.fun
  if(g.mode==='celebs')deal(g)
  g.phase='lobby';g.pending=null;g.step++;g.round=1;g.winner=null;g.history=[];delete g.uno;delete g.party
  for(let p of g.people)if(p){p.sit=p.bot;p.up=false;if(!p.bot)p.seat=null;p.closed=[];p.ready=false;p.score=0;delete p.secret;delete p.prop}
@@ -97,10 +100,11 @@ export function leave(g,i){
  if(g.host===i)g.host=active(g).find(k=>!g.people[k].bot)??0
  if(running(g)){if(leaveHide(g,i))reset(g);return}
  if(racing(g)){if(leaveRace(g,i,enter))reset(g);return}
+ if(funOn(g)){if(leaveFun(g,i))reset(g);return}
  if(g.phase!=='lobby'&&played)reset(g)
 }
 export function view(g,i){
- return {...g,wordsUsed:undefined,filmNo:undefined,now:Date.now(),you:i,...(g.uno?{uno:unoView(g,i)}:{}),...(g.hide?{hide:{...g.hide},history:g.history.slice()}:{}),...(g.race?{race:JSON.parse(JSON.stringify(g.race))}:{}),people:g.people.map((p,n)=>{if(!p)return null
+ return {...g,wordsUsed:undefined,filmNo:undefined,now:Date.now(),you:i,...(g.uno?{uno:unoView(g,i)}:{}),...(g.hide?{hide:{...g.hide},history:g.history.slice()}:{}),...(g.fun?{fun:funView(g,i)}:{}),...(g.race?{race:JSON.parse(JSON.stringify(g.race))}:{}),people:g.people.map((p,n)=>{if(!p)return null
  const {secret,...copy}=p
  if(i!==n||g.phase==='done'||g.party?.found.includes(n))copy.secret=secret
  return copy})}
@@ -128,6 +132,7 @@ export function apply(g,i,a){
  if(type==='chat'||type==='wave'){
   const text=type==='wave'?'El salladı!':clean(a.text,120)
   if(!text)return
+  if(type==='chat'&&talk(g,i,text))return
   g.log.push({i,name:p.name,text,n:++g.seq});g.log=g.log.slice(-30)
   if(type==='wave')p.emote=g.seq
   return
@@ -139,6 +144,7 @@ export function apply(g,i,a){
  if(type==='unstick'){
   if(role(g,i)==='seeker'&&g.hide.stage==='hide')return
   if(racing(g)){const l=g.race.lanes[i];p.x=l!=null?LANES[l]:10;p.z=l!=null?AZ-1.5:AZ+2;p.epoch=(p.epoch||0)+1;return}
+  if(funOn(g)){if(!g.fun.alive.includes(i)&&g.fun.by!==i||g.fun.k==='bomb')funSpot(g,i);return}
   if(jailed(p)&&Date.now()-(p.jailAt||0)<60000)fail('Kafestesin! Arkadaşın açmazsa bir dakika sonra buradan çıkabilirsin.')
   p.jail=false;free(g,i);if(p.sit){if(g.phase==='lobby'){p.sit=false;p.seat=null}else p.up=true}[p.x,p.z]=spawns[i%4];p.epoch=(p.epoch||0)+1;return}
  if(type==='restart'){
@@ -154,7 +160,7 @@ export function apply(g,i,a){
   if(type==='sit'){if(jailed(p))fail('Kafestesin! Kapı yalnızca dışarıdan açılır.');if(p.sit){p.sit=false;p.seat=null}else sitDown(g,p);return}
   if(type==='mode'){
    if(i!==g.host)fail('Desteyi oda sahibi seçer.')
-   if(!['animals','celebs','uno','party','hide','race'].includes(a.mode))fail('Geçersiz oyun modu.')
+   if(!['animals','celebs','uno','party','hide','race',...Object.keys(FUN)].includes(a.mode))fail('Geçersiz oyun modu.')
    if(g.mode!==a.mode){
     g.mode=a.mode;delete g.names;delete g.qs
     if(g.mode==='celebs')deal(g)
@@ -165,8 +171,10 @@ export function apply(g,i,a){
   }
   if(type==='team'){p.team=a.team===0||a.team===1?a.team:null;return}
   if(type==='raceset'){if(i!==g.host)fail('Yarışı oda sahibi ayarlar.');g.raceSet={fmt:a.fmt===2?2:1,to:[3,5,10].includes(a.to)?a.to:3};return}
+  if(type==='funset'){if(i!==g.host)fail('Oyunu oda sahibi ayarlar.');g.funSet={to:[3,5,7].includes(a.to)?a.to:3,laps:[1,2,3].includes(a.laps)?a.laps:2};return}
   if(type==='start'){
    if(i!==g.host)fail('Oyunu oda sahibi başlatır.')
+   if(FUN[g.mode]){if(g.people.filter(q=>q&&q.online).length<2)fail(FUN[g.mode]+' için en az iki kişi gerekli.');fresh(g);startFun(g,g.mode);return}
    if(g.mode==='race'){fresh(g);startRace(g,enter);return}
    if(g.mode==='hide'){
     if(g.people.filter(q=>q&&q.online).length<2)fail('Saklambaç için en az iki kişi gerekli.')
@@ -182,6 +190,7 @@ export function apply(g,i,a){
  }
  if(running(g)){playHide(g,i,a,note);return}
  if(racing(g)){playRace(g,i,a,enter);return}
+ if(funOn(g)){playFun(g,i,a);return}
  if(type==='sit'){ // oyun sürerken: masadaki kalkıp dolaşır (eli durur), boş koltuğa oturan oyuna katılır
   if(p.sit){ // kafesten masaya dönülür (oyun kilitlenmesin), kalkınca yine kafese
    if(p.up&&jailed(p))p.jail=true
@@ -235,6 +244,7 @@ export function moving(g,i,a){
  const p=g.people[i]
  if(!p)return
  if(role(g,i)==='seeker'&&g.hide.stage==='hide')return
+ if(kind(g)==='bomb'&&!inYard(a.x,a.z)||(kind(g)==='draw'||kind(g)==='sumo')&&!(a.z>290))return // oyun alanından çıkılmaz, eski yerden gelen haber sayılmaz
  const held=g.people.some(q=>q?.hold?.t==='p'&&g.people[q.hold.k]===p),still=atTable(p)||p.rest>=0||held
  if(!still&&Number.isFinite(a.x)&&Number.isFinite(a.z)&&clear(a.x,a.z)){p.x=a.x;p.z=a.z}
  p.walk=!!a.walk&&!still;p.run=p.walk&&!!a.run;p.low=!!a.low&&!still;if(!held)p.y=still?0:Math.max(0,Math.min(5,+a.y||0));p.pose=Number.isInteger(a.pose)&&a.pose>0&&a.pose<14?a.pose:0

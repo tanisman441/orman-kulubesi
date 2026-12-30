@@ -3,6 +3,7 @@
 import {roomState,enter,leave,apply,view,moving,active} from './rules.js'
 import {tickHide} from './sakla.js'
 import {tickRace} from './parkur.js'
+import {tickFun,pen,inkFor} from './eglence.js'
 import {acts,play,tidy,upgrade,drop} from './saka.js'
 const PRE='orman-kulubesi-tr1-',key=()=>[...crypto.getRandomValues(new Uint8Array(9))].map(b=>b.toString(16).padStart(2,'0')).join('')
 const read=k=>{try{return sessionStorage.getItem(k)}catch{return null}}
@@ -28,6 +29,8 @@ function openRoom(code){
  const all=m=>{const t=JSON.stringify(m);r.peers.forEach(w=>w?.send(t))}
  setInterval(()=>{if(!solo.on)tidy(r.g,all)},1000)
  setInterval(()=>{if(tickHide(r.g)||tickRace(r.g,enter))r.sync()},500)
+ const step=i=>{const p=r.g.people[i];if(p)all({type:'move',index:i,x:+p.x.toFixed(3),z:+p.z.toFixed(3),y:p.y||0,yaw:+(p.yaw||0).toFixed(2),pitch:0,walk:!!p.walk,run:!!p.run,low:false,pose:0,hover:-1})}
+ setInterval(()=>{if(tickFun(r.g,{move:step,hit:(i,j)=>play(r.g,i,{type:'slap',id:j,part:1},all),all}))r.sync()},100)
  r.g.people.forEach((p,i)=>{if(p){p.online=false;r.cleanup[i]=setTimeout(()=>r.drop(i),75000)}})
  const save=()=>{try{sessionStorage.setItem('orman-oda-'+r.code,JSON.stringify({g:r.g,keys:r.keys}))}catch{}}
  r.sync=()=>{save();r.peers.forEach((w,i)=>w?.send(JSON.stringify({type:'state',invite:r.invite,game:view(r.g,i)})))}
@@ -48,7 +51,7 @@ function openRoom(code){
      index=i;clearTimeout(r.cleanup[i])
      const was=r.peers[i];r.peers[i]=ws;was?.close(4001)
      r.g.people[i].online=true
-     ws.send(JSON.stringify({type:'hello',code:r.code,token:r.keys[i],invite:r.invite}));r.deck(ws);r.sync();return
+     ws.send(JSON.stringify({type:'hello',code:r.code,token:r.keys[i],invite:r.invite}));r.deck(ws);r.sync();const k=inkFor(r.g);if(k)ws.send(JSON.stringify(k));return
     }
     if(r.peers[index]!==ws)return
     if(a.type==='move'){
@@ -56,6 +59,7 @@ function openRoom(code){
      const {x,z,y,yaw,pitch,walk,run,low,pose,hover}=r.g.people[index],m=JSON.stringify({type:'move',index,x,z,y,yaw,pitch,walk,run,low,pose,hover})
      r.peers.forEach((w,i)=>{if(i!==index&&w&&!w.busy?.())w.send(m)});return
     }
+    if(a.type==='pen'){pen(r.g,index,a,all);return}
     if(acts.includes(a.type)){play(r.g,index,a,all);return}
     if(a.type==='leave'){r.drop(index);ws.close(1000);return}
     if(a.type==='boot'){if(index===r.g.host&&Number.isInteger(a.id)&&r.g.people[a.id]?.online===false)r.drop(a.id);return}

@@ -10,10 +10,11 @@ export const trees=[[-15.7,17],[-15.9,27.4],[-15.9,33],[15.6,16.8],[15.7,23.8],[
 export const benches=[[.2,29,-PI/2],[.2,33.5,-PI/2],[-12.6,15.9,0]],loungers=[[6,35.9],[8.5,35.9],[11,35.9]],grill=[1.9,23.4],parasol=[8.5,23.9]
 export const outside=(x,z,r=0)=>z>190||x>garden[0]+.15+r&&x<garden[1]-.15-r&&z>garden[2]+.15+r&&z<garden[3]-.15-r&&!(abs(x)<5.15+r&&z<22.15+r)
 import {inArena,height} from './pist.js'
+import {inPlace,floor} from './arena.js'
 export const inPool=(x,z)=>x>pool[0]&&x<pool[1]&&z>pool[2]&&z<pool[3]
 export function ground(x,z){ // ayağın bastığı yükseklik
  if(z<15)return 0
- if(z>190)return height(x,z)
+ if(z>190)return z>290?floor(x,z):height(x,z)
  if(inPool(x,z)){const d=Math.min(1,Math.min(x-pool[0],pool[1]-x,z-pool[2],pool[3]-z)/1.1);return -.95*d*d*(3-2*d)}
  if(broken.some(d=>d.name==='Trambolin'))return 0
  const r=hypot(x-tramp[0],z-tramp[1]);return r<tramp[2]?.5*Math.min(1,(tramp[2]-r)/.25):0
@@ -78,10 +79,10 @@ export function offBars(x,z){ // kapı kapanınca parmaklığa denk gelen: içer
  if(!cage.shut||!bars(x,z))return [x,z]
  const dx=x-cage.x,dz=z-cage.z,d=Math.max(abs(dx),abs(dz)),k=(d<cage.r?.85:cage.r+.36)/d;return [cage.x+dx*k,cage.z+dz*k]
 }
-export const inside=(x,z,r=0,y=0)=>z>190?inArena(x,z):rooms.some(([a,b,c,d])=>x>a+.15+r&&x<b-.15-r&&z>c+.15+r&&z<d-.15-r)||outside(x,z,r)||
+export const inside=(x,z,r=0,y=0)=>z>190?(z>290?inPlace(x,z):inArena(x,z)):rooms.some(([a,b,c,d])=>x>a+.15+r&&x<b-.15-r&&z>c+.15+r&&z<d-.15-r)||outside(x,z,r)||
  y<2.6&&doors.some(([a,b,s])=>{const [u,v]=s?[z-b,x-a]:[x-a,z-b];return abs(u)<.95-r&&abs(v)<.5+r})
 export function clear(x,z){
- if(z>190)return inArena(x,z)
+ if(z>190)return z>290?inPlace(x,z):inArena(x,z)
  if(bars(x,z))return false
  if(solid.some(([a,b,r],i)=>!open.has('s'+i)&&hypot(x-a,z-b)<r+.245))return false
  if(broken.length&&inside(x,z,.3)&&broken.some(d=>foot(d,x,z,.3)))return true

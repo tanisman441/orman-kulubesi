@@ -1,5 +1,6 @@
 // Tokat ve fırlatma kuralları. Odayı açan tarayıcıda (ya da botla oynarken yerelde) çalışır, sonucu emit() ile herkese gider.
 import {clear,inside,outside,atTable,eye,spot,rests,movers,hoop,dartboard,ground,level,field,pedestal,doors,carry,place,applyMoved,cage,inCage,jailed,applyCage,offBars} from './harita.js'
+import {funOn,canTag,tag} from './eglence.js'
 const {sin,cos,hypot,min,max,abs}=Math
 export const kinds=['Domates','Kurabiye','Ördek','Top','Elma','Terlik','Kozalak','Marşmelov','Yastık','Yastık','Kocaman top','Basket topu','Basket topu','Dart','Dart','Dart','Futbol topu','Deniz topu','Sihirli asa']
 export const WAND=18,isDart=k=>k>12&&k<16
@@ -82,7 +83,8 @@ function settle(g,i,fling){ // asa bırakır
  return {t:'i',k:h.k,id:h.k,path:f.path,hits:f.hits,win:f.win,knocked:f.knocked}
 }
 export function play(g,i,a,emit){
- if((g.mode==='hide'||g.mode==='race')&&g.phase!=='lobby')return // saklambaçta el şakası yok, yerini belli eder
+ if((g.mode==='hide'||g.mode==='race')&&g.phase!=='lobby')return
+ const pass=funOn(g);if(pass&&!(a.type==='slap'&&canTag(g,i,a.id)))return // saklambaçta el şakası yok, yerini belli eder
  upgrade(g);const p=g.people[i],now=Date.now();if(!p)return
  if(a.type==='slap'){
   const o=g.people[a.id];if(!o||a.id===i||now-(p.slapAt||0)<330)return
@@ -90,7 +92,7 @@ export function play(g,i,a,emit){
   if(!(atTable(p)&&atTable(o))&&hypot(x-u,z-v)>3)return
   const part=Number.isInteger(a.part)&&a.part>=0&&a.part<6?a.part:0,pt=Array.isArray(a.pt)&&a.pt.length===3&&a.pt.every(Number.isFinite)?a.pt.map(v=>+max(-1,min(1,v)).toFixed(3)):null
   p.slapAt=now;o.hurt=min(100,(o.hurt||0)+9);if(!part)o.face=min(100,(o.face||0)+9);if(pt){o.marks.push([part,...pt]);if(o.marks.length>10)o.marks.shift()}
-  emit({type:'fx',kind:'slap',from:i,to:a.id,part,pt,...pack(g)})
+  emit({type:'fx',kind:'slap',from:i,to:a.id,part,pt,...pack(g)});if(pass)tag(g,i,a.id)
  }else if(a.type==='kiss'){
   const o=g.people[a.id];if(!o||a.id===i||now-(p.slapAt||0)<330)return
   const [x,z]=spot(p),[u,v]=spot(o)

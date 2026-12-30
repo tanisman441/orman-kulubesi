@@ -15,6 +15,8 @@ import {applyMoved,applyCage} from './harita.js'
 import {play,tidy,upgrade} from './saka.js'
 import {racing,tickRace,sum,need,setOf,runs,teamOf,TEAMS} from './parkur.js'
 import {stations,games} from './pist.js'
+import {FUN,DRAW,funOn,kind,funSet,alive as inGame,tickFun,pen} from './eglence.js'
+import {COLORS} from './cizim.js'
 import {tickHide,running,role,alive,HIDE} from './sakla.js'
 const $=id=>document.getElementById(id)
 const esc=v=>String(v??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
@@ -46,6 +48,7 @@ function noise(type,pan=0,vol=1){ // tokat şaklaması, savurma, eşya alma
    const n=ac.createBufferSource(),f=ac.createBiquadFilter();n.buffer=b;f.type='lowpass';f.frequency.setValueAtTime(1800,c);f.frequency.exponentialRampToValueAtTime(120,c+.4);v.gain.value=.8*vol;n.connect(f).connect(v);n.start(c);return
   }
   if(type==='pop'){sound(520);return}
+  if(type==='tick'){const c=ac.currentTime,o=ac.createOscillator(),v=ac.createGain(),q=ac.createStereoPanner();q.pan.value=pan;o.type='square';o.frequency.value=1500;v.gain.setValueAtTime(.09*vol,c);v.gain.exponentialRampToValueAtTime(.0001,c+.045);o.connect(v).connect(q).connect(ac.destination);o.start(c);o.stop(c+.05);return}
   if(type==='knock'){sound(150,true);setTimeout(()=>sound(95,true),90);return}
   if(type==='win'){[660,880,1180].forEach((f,i)=>setTimeout(()=>sound(f),i*90));return}
   if(type==='jump'){sound(260);return}
@@ -76,8 +79,13 @@ function action(target,label,handler,style='',symbol='',disabled=false){
  const b=document.createElement('button');b.innerHTML=(symbol?icon(symbol):'')+esc(label);b.className=style;b.onclick=handler;b.disabled=disabled;$(target).append(b);if(!touch&&['actions','extras','answers'].includes(target)){const k=document.createElement('kbd');k.textContent=target==='extras'?4:$(target).children.length;b.append(k)};return b
 }
 function showFace(i){if(typeof i==='string')return '<img alt="'+esc(i)+'" src="'+wordTex(i).image.toDataURL()+'"><p>'+esc(i)+'</p>';return '<img alt="'+stage.deck.names[i]+'" src="'+stage.deck.images[i].image.toDataURL()+'"><p>'+stage.deck.names[i]+'</p>'}
-const modes={animals:'Hayvanlar',celebs:'Türk Ünlüler',custom:'Süper Kahraman',party:'Alın Kartı',uno:'Uno',hide:'Saklambaç',race:'Ada Parkuru'}
+const modes={animals:'Hayvanlar',celebs:'Türk Ünlüler',custom:'Süper Kahraman',party:'Alın Kartı',uno:'Uno',hide:'Saklambaç',race:'Ada Parkuru',...FUN}
+const rulesOf={
+ draw:'<p>Bahçedeki atölyede kocaman bir tahta var. Sırası gelen üç kelimeden birini seçer ve çizer, herkes çizgileri <b>o anda</b> tahtada görür.</p><p><b>Çizen:</b> Fareyi basılı tutup çiz. Soldan renk ve kalınlık seç, yanlışsa geri al.</p><p><b>Diğerleri:</b> <b>T</b> ile tahminini yaz, Enter’a bas. İlk bilen 3, ikinci 2, diğerleri 1 puan. Her bilen çizene de puan getirir (en çok 3). Süre '+DRAW+' saniye, sonlara doğru harf açılır.</p>',
+ bomb:'<p>Bahçede birinin elinde bomba var, fitili yanıyor. Kaç saniye kaldığını kimse bilmez, tıkırtı hızlandıkça az kalmıştır.</p><p><b>Bomba sendeyse:</b> birine koş, bak ve tıkla ya da <b>E</b> ile tokat at, bomba ona geçer. Sen biraz daha hızlı koşarsın.</p><p><b>Değilse:</b> Shift ile kaç! Patladığında bombayı tutan elenir, sona kalan sayıyı alır.</p>',
+ sumo:'<p>Buzlu denizin ortasında kaygan bir pist var. Tıkla ya da <b>E</b> ile önündekini it, suya düşen elenir.</p><p>Buzda hemen duramazsın, önceden fren yap. Pist altı saniye sonra küçülmeye başlar, sona kalan sayıyı alır.</p>'}
 function preview(){
+ if(FUN[s.mode]){panel('preview',FUN[s.mode],rulesOf[s.mode]);action('content','Tamam',close,'teal');return}
  if(s.mode==='race'){
   panel('preview','Ada Parkuru','<p>Kırmızı ve Mavi takım adada yarışır. 1’e 1 ya da 2’ye 2 koşulur, eksik oyuncunun yerine bot koşar. Kalabalıksanız her sayıda sıradakiler koşar, diğerleri kenardan izler.</p><p><b>Parkur:</b> '+stations.map(q=>q.n.toLowerCase()).join(', ')+'. Her sayıda bunlardan beşi, karışık sırayla gelir. Suya düşersen o istasyonun başına dönersin.</p><p><b>Atış:</b> Sonda '+games.map(q=>q.n.toLowerCase()).join(', ')+' sırayla gelir. Fareyi (ya da E) basılı tut, güç dolsun, bırakınca atarsın. 1’e 1’de 3, 2’ye 2’de takımca 5 isabeti ilk bulan sayıyı alır.</p><p>Bir sayı en çok 2,5 dakika sürer. Süre biterse çok isabeti olan, eşitse önde olan alır.</p>');action('content','Tamam',close,'teal');return
  }
@@ -179,7 +187,42 @@ function drawHide(i,me){
  else $('hint').textContent='Sıradaki tur başlayınca oyuna katılırsın, şimdilik gez ve izle'
  action('extras','Oyuncular',players)
 }
-setInterval(()=>{if(s&&stage){hideText();raceText()}},150)
+function funText(){
+ if(!funOn(s)||!stage)return
+ const F=s.fun,i=s.you,nm=k=>k===i?'Sen':s.people[k]?.name||'Biri',sec=t=>Math.max(0,Math.ceil((t-Date.now()-(s.skew||0))/1000)),put=(id,t)=>{if($(id).textContent!==t)$(id).textContent=t}
+ const who=active(s).sort((a,b)=>s.people[b].score-s.people[a].score),score=who.slice(0,6).map(k=>nm(k)+' '+s.people[k].score).join('  ·  ')
+ const draws=F.k==='draw',mine=draws&&F.by===i,got=draws&&F.found.includes(i)
+ const feed=draws&&F.stage==='draw'?s.log.slice(-5).map(l=>'<div><b>'+esc(l.name)+'</b> '+esc(l.text)+'</div>').join(''):'';if($('feed').dataset.k!==feed){$('feed').dataset.k=feed;$('feed').innerHTML=feed}
+ $('tell').hidden=!(draws&&F.stage==='draw'&&!mine&&!got&&$('panel').hidden);$('paint').hidden=!(mine&&F.stage==='draw'&&$('panel').hidden)
+ if(F.stage==='end'){put('title',F.win===i?'Kazandın!':nm(F.win)+' kazandı!');put('status',score);put('hint','');return}
+ if(draws){
+  if(F.stage==='pick'){put('title',mine?'Ne çizeceksin?':nm(F.by)+' kelime seçiyor');put('status',score);put('hint',mine?(touch?'Bir kelimeye dokun':'1, 2, 3 ile seç')+'  ·  '+sec(F.ends):'Tur '+F.lap+' / '+F.of);return}
+  if(F.stage==='show'){put('title','Kelime: '+F.word.toLocaleUpperCase('tr'));put('status',score);put('hint',F.found.length?F.found.map(nm).join(', ')+' bildi':'Kimse bilemedi');return}
+  if(F.stage!=='draw')return
+  put('title',(mine||got?F.word?.toLocaleUpperCase('tr'):F.mask)+'   '+sec(F.ends));put('status',mine?'Bilen: '+F.found.length:got?'Bildin! '+nm(F.by)+' çiziyor':nm(F.by)+' çiziyor  ·  '+[...F.mask].filter(c=>c!==' ').length+' harf');put('hint','');return
+ }
+ const live=inGame(s,i),left=F.alive.length
+ if(F.stage==='point'){put('title',F.won<0?'Kimse kalmadı':F.won===i?'Sayı senin!':'Sayı: '+nm(F.won));put('status',score);put('hint','Yeni el '+sec(F.ends));return}
+ if(F.stage==='ready'){put('title',sec(F.t0)?String(sec(F.t0)):'Başla!');put('status',F.k==='bomb'?(F.by===i?'Bomba sende başlıyor':'Bomba: '+nm(F.by)):F.to+' sayı alan kazanır');put('hint',F.k==='bomb'?(F.by===i?'Birine yaklaş, tokat at':'Shift ile kaç'):(touch?'İt':'Tıkla ya da E')+' ile it, suya düşme');return}
+ if(F.k==='bomb'){put('title',F.stage==='boom'?'BOOM!':F.by===i?'BOMBA SENDE!':nm(F.by)+' bombayı taşıyor');put('status','Kalan '+left+'  ·  '+score);put('hint',!live?'Patladın, yeni eli bekle':F.stage==='boom'?'Yeni bomba geliyor, dağılın':F.by===i?(touch?'Yaklaş, Ver’e bas':'Yaklaş, tıkla ya da E ile geçir'):'Shift ile kaç');return}
+ put('title',live?'İt gitsin!':'Suya düştün');put('status','Kalan '+left+'  ·  '+score);put('hint',live?'Buz küçülüyor, ortada kal':'Yeni eli bekle')
+}
+function drawFun(i){
+ const F=s.fun;funText()
+ if(F.k==='draw'&&F.stage==='pick'&&F.by===i)F.words.forEach((q,k)=>action('actions',q,()=>send('word',{id:k}),'gold'))
+ if(F.k==='draw'&&F.stage==='draw'&&F.by===i)action('actions','Bu turu geç',()=>send('skipword'))
+ if(F.stage==='end'&&s.host===i)action('actions','Tekrar oyna',()=>send('again'),'gold','play')
+ if(F.stage==='end'&&s.host===i)action('actions','Lobiye dön',()=>send('lobby'),'','home')
+ action('extras','Oyuncular',players)
+}
+function funLobby(host){
+ const q=funSet(s),d=s.mode==='draw';$('hint').textContent={draw:'Biri tahtaya çizer, diğerleri canlı izleyip bilir',bomb:'Bomba patlamadan tokatla başkasına geçir',sumo:'Kaygan pistte herkesi suya it'}[s.mode]+'  ·  Kurallar için büyüteç'
+ if(host)action('actions',d?q.laps+' tur':q.to+' sayı',()=>send('funset',d?{...q,laps:q.laps%3+1}:{...q,to:q.to===3?5:q.to===5?7:3}))
+}
+const funIo={move:i=>{const p=local.people[i],q=s.people[i];if(p&&q){for(const k of ['x','z','yaw','walk','run'])q[k]=p[k]}},hit:(i,j)=>play(local,i,{type:'slap',id:j,part:1},effect),all:m=>stage.pen(m)}
+setInterval(()=>{if(local&&kind(local)&&tickFun(local,funIo))receive(view(local,0))},100)
+function inkOut(m){if(local)pen(local,0,m,()=>{});else if(live)transmit(m)}
+setInterval(()=>{if(s&&stage){hideText();raceText();funText()}},150)
 setInterval(()=>{if(local&&(tickHide(local)||tickRace(local,enter)))receive(view(local,0))},500)
 function drawUno(i,me){
  const u=s.uno,turn=s.turn===i,other=s.people[s.turn],open=u.open!=null&&u.open!==i?s.people[u.open]:null
@@ -218,8 +261,11 @@ function draw(){
  $('modebar').hidden=!lobby
  if(!running(s))$('blind').hidden=true
  if(racing(s))$('turn').hidden=true
+ const fun=kind(s);for(const k of Object.keys(FUN))$('app').classList.toggle(k,fun===k);$('app').classList.toggle('painting',fun==='draw'&&s.fun.by===i&&s.fun.stage==='draw')
+ if(!fun){$('tell').hidden=$('paint').hidden=true;$('feed').innerHTML='';$('feed').dataset.k=''}
  $('slap').textContent=!running(s)?'Tokat':role(s,i)==='seeker'?'Patlat':'Dönüş';$('kiss').textContent=running(s)?'Islık':'Öp';$('kiss').style.visibility=running(s)&&role(s,i)!=='hider'?'hidden':''
  if(racing(s)){$('slap').textContent='At';$('kiss').style.visibility='hidden'}
+ if(fun){$('slap').textContent=fun==='sumo'?'İt':'Ver';$('kiss').style.visibility='hidden'}
  $('app').classList.toggle('uno',s.mode==='uno'&&!lobby)
  for(const k of Object.keys(modes)){
   const selected=(s.mode||'animals')===k
@@ -238,15 +284,17 @@ function draw(){
   if(!me.sit)$('hint').textContent=touch?'Sol çubukla yürü • Sürükleyerek etrafa bak':'R otur  ·  Shift koş  ·  Boşluk zıpla  ·  C eğil  ·  E tokat  ·  Q öp  ·  G hareket  ·  V kamera  ·  M market'
   if(s.mode==='hide'){$('hint').textContent='Eşya Saklambacı: eşyaya dönüş, ebe seni patlatmadan saklan. Kurallar için büyüteç';if(!alone&&!host)$('status').textContent='Oda sahibinin başlatması bekleniyor'}
   if(s.mode==='race')raceLobby(me,host)
-  if(s.mode!=='hide'&&s.mode!=='race'&&(!me.sit||!alone))action('actions',me.sit?'Kalk':full?'Masa dolu':'Masaya otur',seat,me.sit?'':'gold','home',!me.sit&&full)
+  if(FUN[s.mode])funLobby(host)
+  if(!FUN[s.mode]&&s.mode!=='hide'&&s.mode!=='race'&&(!me.sit||!alone))action('actions',me.sit?'Kalk':full?'Masa dolu':'Masaya otur',seat,me.sit?'':'gold','home',!me.sit&&full)
   if(alone&&s.mode==='party')$('hint').textContent='Alın Kartı 2-4 kişiyle oynanır, arkadaşlarını davet et'
   if(alone&&s.mode!=='party')action('actions','Botla oyna',solo,'teal','play')
-  else if(host&&(s.mode==='hide'||s.mode==='race'||sitting.length>1))action('actions','Oyunu başlat',()=>send('start'),'gold','play')
+  else if(host&&(FUN[s.mode]||s.mode==='hide'||s.mode==='race'||sitting.length>1))action('actions','Oyunu başlat',()=>send('start'),'gold','play')
   if(alone&&me.sit)action('extras','Kalk',seat)
   else action('extras','Oyuncular',players)
   if(['reply','guess','ask','result'].includes(modal))close()
  }else if(running(s)){drawHide(i,me)
  }else if(racing(s)){drawRace(i,me)
+ }else if(funOn(s)){drawFun(i)
  }else if(s.phase==='play'&&s.mode==='uno'){drawUno(i,me)
  }else if(s.phase==='play'&&s.mode==='party'){drawParty(i,me)
  }else if(s.phase==='play'){
@@ -302,6 +350,7 @@ function receive(g,force=false){
  }
  stage.sync(g,force);draw()
  if(s.race&&old?.race&&!force)for(const e of s.race.evs||[])if(e.n>(old.race.evn||0))stage.event(e)
+ if(s.fun&&old?.fun&&!force)for(const e of s.fun.evs||[])if(e.n>(old.fun.evn||0))stage.event(e)
  if(s.hide?.ev&&old?.hide&&s.hide.ev.n!==old.hide.ev?.n&&!force)stage.event(s.hide.ev)
  if(modal==='preview'&&old?.mode!==s.mode)close()
  if(modal==='players')players()
@@ -348,6 +397,7 @@ function home(){
 function solo(){
  clearTimeout(botTimer);clearTimeout(foldTimer);local=Object.assign(roomState(preferred),s.mode!=='animals'?{names:s.names,qs:s.qs}:{});enter(local,name);local.people[0].look=myLook
  if(local.mode==='race'){local.raceSet=s.raceSet;local.people[0].team=s.people[s.you].team;apply(local,0,{type:'start'});close();sound();receive(view(local,0),true);return}
+ if(FUN[local.mode]){local.funSet=s.funSet;enter(local,'Fındık',true);if(local.mode!=='draw'){enter(local,'Ceviz',true);enter(local,'Kestane',true)}apply(local,0,{type:'start'});close();sound();receive(view(local,0),true);return}
  enter(local,'Fındık',true)
  if(local.mode==='hide'){enter(local,'Ceviz',true);enter(local,'Kestane',true);apply(local,0,{type:'start'});close();sound();receive(view(local,0),true);return}
  apply(local,0,{type:'sit'});apply(local,0,{type:'start'})
@@ -356,7 +406,7 @@ function solo(){
 function bot(){
  clearTimeout(botTimer)
  if(!local||local.phase!=='play')return
- if(local.mode==='hide'||local.mode==='race')return
+ if(local.mode==='hide'||local.mode==='race'||FUN[local.mode])return
  if(local.mode==='uno'){unoBot();return}
  const current=local
  const wait=(ms,fn)=>{botTimer=setTimeout(()=>{if(local===current&&local.phase==='play')fn()},ms)}
@@ -443,7 +493,7 @@ function players(){
  const animals=namesFor(s)
  panel('players','Kulübedekiler',active(s).map(i=>{
   let p=s.people[i]
-  return '<div class="row"><span><i style="background:'+colors[i%colors.length]+'"></i>'+esc(p.name)+(s.you===i?' (sen)':'')+'</span><small>'+(!p.online?'Bağlantı yok':racing(s)?(teamOf(s,i)<0?'İzliyor':TEAMS[teamOf(s,i)]+(runs(s,i)?' · koşuyor':''))+' · '+p.score+' sayı':running(s)?({seeker:'Ebe',hider:'Saklanıyor',ghost:s.hide.found.includes(i)?'Bulundu':'İzliyor'})[role(s,i)]+' · '+p.score+' puan':s.phase==='lobby'?(p.sit?'Masada':'Geziyor'):!p.sit?'Ayakta izliyor':s.uno?.counts[i]!=null?s.uno.counts[i]+' kart · '+p.score+' puan':typeof p.secret==='string'?p.secret+' · '+p.score+' puan':animals[p.secret]?animals[p.secret]+' · '+p.score+' puan':p.score+' puan')+'</small></div>'
+  return '<div class="row"><span><i style="background:'+colors[i%colors.length]+'"></i>'+esc(p.name)+(s.you===i?' (sen)':'')+'</span><small>'+(!p.online?'Bağlantı yok':funOn(s)?(s.fun.k==='draw'?s.fun.by===i?'Çiziyor · ':'':inGame(s,i)?'Oyunda · ':'İzliyor · ')+p.score+' puan':racing(s)?(teamOf(s,i)<0?'İzliyor':TEAMS[teamOf(s,i)]+(runs(s,i)?' · koşuyor':''))+' · '+p.score+' sayı':running(s)?({seeker:'Ebe',hider:'Saklanıyor',ghost:s.hide.found.includes(i)?'Bulundu':'İzliyor'})[role(s,i)]+' · '+p.score+' puan':s.phase==='lobby'?(p.sit?'Masada':'Geziyor'):!p.sit?'Ayakta izliyor':s.uno?.counts[i]!=null?s.uno.counts[i]+' kart · '+p.score+' puan':typeof p.secret==='string'?p.secret+' · '+p.score+' puan':animals[p.secret]?animals[p.secret]+' · '+p.score+' puan':p.score+' puan')+'</small></div>'
  }).join('')+'<form class="flex" id="rename"><input id="nick" maxlength="16" aria-label="Adın" value="'+esc(name)+'"><button>Kaydet</button></form>')
  $('rename').onsubmit=e=>{e.preventDefault();saveName($('nick').value);close();send('name',{name});if(local&&online)transmit({type:'name',name})}
  action('content','Kıyafet marketi',market,'gold');action('content','Sinemada video aç',cinemaPanel)
@@ -488,6 +538,8 @@ function connect(){
   let a=JSON.parse(e.data)
   if(a.type==='ping')return
   if(a.type==='deck'){if(Number.isInteger(a.i)&&a.i>=0&&a.i<24&&ozel.goodPic(a.pic))stage.deck.picture(a.i,a.pic);return}
+  if(a.type==='pen'){if(!local&&online)stage.pen(a);return}
+  if(a.type==='ink'){if(!local&&online)stage.ink(a);return}
   if(a.type==='fx'){if(!local&&online)effect(a);return}
   if(a.type==='gone'){manual=true;ws.close();panel('error','Kulübe kapandı','<p>Davet eden kişi odadan ayrıldı.</p>',true);action('content','Yeni lobi aç',()=>location.replace(location.pathname));return}
   if(a.type==='error'){
@@ -525,13 +577,19 @@ function connect(){
 }
 function bind(){
  $('club').onclick=players;$('invite').onclick=invitation;$('chat').onclick=chat
- for(const mode of ['animals','celebs','uno','party','hide','race'])$(mode).onclick=()=>{if(s.mode!==mode){sound(445);send('mode',{mode})}}
+ for(const mode of ['animals','celebs','uno','party','hide','race',...Object.keys(FUN)])$(mode).onclick=()=>{if(s.mode!==mode){sound(445);send('mode',{mode})}}
  $('animals').innerHTML=icon('paw')+modes.animals
  $('celebs').innerHTML='<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 1l3.3 7 7.7 1-5.6 5.5 1.4 7.6-6.8-3.6-6.8 3.6 1.4-7.6L1 9l7.7-1Z"/></svg>'+modes.celebs
  $('custom').innerHTML='<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M14 1L3 14h8l-2 9 12-14h-8Z"/></svg>'+modes.custom
  $('uno').innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="5" width="11" height="16" rx="2" fill="#df3d35" stroke="#fff" transform="rotate(-14 7 13)"/><rect x="10" y="4" width="11" height="16" rx="2" fill="#2b78cf" stroke="#fff" transform="rotate(12 16 12)"/></svg>'+modes.uno
  $('party').innerHTML='<span aria-hidden="true">🤔</span>'+modes.party
+ $('draw').innerHTML='🎨 '+FUN.draw;$('bomb').innerHTML='💣 '+FUN.bomb;$('sumo').innerHTML='🧊 '+FUN.sumo
  $('race').innerHTML='🏝️ '+modes.race;$('hide').innerHTML='<span aria-hidden="true">🫣</span>'+modes.hide
+ $('tell').onsubmit=e=>{e.preventDefault();const q=clean($('tellText').value,40);$('tellText').value='';if(q)send('chat',{text:q})}
+ $('tellText').onfocus=()=>stage.still();$('tellText').onkeydown=e=>{e.stopPropagation();if(e.code==='Escape')$('tellText').blur()};$('tellText').onkeyup=e=>e.stopPropagation()
+ {const P=$('paint'),mark=()=>P.querySelectorAll('[data-c],[data-w]').forEach(b=>b.classList.toggle('on',b.dataset.c!=null?+b.dataset.c===stage.brush.c:+b.dataset.w===stage.brush.w))
+  P.innerHTML='<div>'+COLORS.map((c,k)=>'<button data-c="'+k+'" style="background:'+c+'" aria-label="'+(k===9?'Silgi':'Renk '+(k+1))+'" title="'+(k===9?'Silgi':'')+'">'+(k===9?'⌫':'')+'</button>').join('')+'</div><div>'+[.35,.6,1].map((r,k)=>'<button data-w="'+k+'" aria-label="Kalınlık '+(k+1)+'"><i style="width:'+r+'em;height:'+r+'em"></i></button>').join('')+'</div><button id="penUndo">Geri al</button><button id="penClear">Temizle</button>'
+  P.querySelectorAll('[data-c]').forEach(b=>b.onclick=()=>{stage.brush.c=+b.dataset.c;mark()});P.querySelectorAll('[data-w]').forEach(b=>b.onclick=()=>{stage.brush.w=+b.dataset.w;mark()});mark();$('penUndo').onclick=()=>stage.penOp('undo');$('penClear').onclick=()=>stage.penOp('clear')}
  $('reset').onclick=resetPanel;if(touch)$('hover').onclick=()=>{stage.cage();if(stage.where()==='sinema')cinemaPanel()}
  $('preview').innerHTML=icon('search')
  $('preview').onclick=preview
@@ -557,6 +615,7 @@ function bind(){
   if(e.code==='KeyK')stage.cage()
   if(e.code==='Backspace'){e.preventDefault();resetPanel()}
   if(e.code==='KeyF')send('wave')
+  if(['KeyT','Enter'].includes(e.code)&&!$('tell').hidden){e.preventDefault();$('tellText').focus();return}
   if(e.code==='KeyT'){e.preventDefault();chat()}
   if(e.code==='Escape'&&guessing){guessing=false;draw()}
  })
@@ -570,7 +629,7 @@ try{
   })
   const ask=setInterval(()=>{if(done)clearInterval(ask);else try{window.opener.postMessage('orman-hazir','*')}catch{clearInterval(ask)}},400);setTimeout(()=>clearInterval(ask),20000)
  }
- stage=world({state:()=>s,go:send,send:motion,pick,seat,act,sound:noise})
+ stage=world({state:()=>s,go:send,send:motion,pick,seat,act,sound:noise,ink:inkOut})
  bind();home();if(location.hostname==='localhost'||location.search.includes('dbg'))window.__o={stage,get s(){return s},local:()=>local,push(){receive(view(local,0))}}
  if(!file){
   try{token=sessionStorage.getItem('orman-'+code)||''}catch{}

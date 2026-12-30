@@ -3,7 +3,7 @@ import {order} from './uno.js'
 export const words=`🍕 Pizza|🍌 Muz|🍉 Karpuz|🍦 Dondurma|🥚 Yumurta|🧀 Peynir|🍫 Çikolata|🌽 Mısır|🍔 Hamburger|☕ Kahve|🥨 Simit|🍯 Bal|🌶️ Biber|🍋 Limon|🐘 Fil|🦒 Zürafa|🐧 Penguen|🐙 Ahtapot|🦈 Köpek Balığı|🐝 Arı|🐢 Kaplumbağa|🦘 Kanguru|🐫 Deve|🦉 Baykuş|🐓 Horoz|🦔 Kirpi|🐊 Timsah|🦇 Yarasa|📱 Telefon|📺 Televizyon|☂️ Şemsiye|⌚ Saat|🔑 Anahtar|✂️ Makas|🪥 Diş Fırçası|🛏️ Yatak|🪞 Ayna|🧹 Süpürge|🎸 Gitar|🥁 Davul|⚽ Futbol Topu|🎈 Balon|🚲 Bisiklet|🚂 Tren|✈️ Uçak|🚁 Helikopter|🚜 Traktör|⛵ Yelkenli|🚀 Roket|🚽 Tuvalet|🧻 Tuvalet Kâğıdı|🧦 Çorap|👓 Gözlük|👑 Taç|💍 Yüzük|🎩 Sihirbaz|👨‍🚀 Astronot|👮 Polis|👨‍🍳 Aşçı|🧑‍🚒 İtfaiyeci|🦷 Dişçi|💈 Berber|⚽ Hakem|🤡 Palyaço|🏴‍☠️ Korsan|🧛 Vampir|🧟 Zombi|👻 Hayalet|🤖 Robot|👽 Uzaylı|🧜 Deniz Kızı|🧚 Peri|🐉 Ejderha|🦄 Tek Boynuzlu At|🎅 Noel Baba|🥷 Ninja|🤴 Prens|🧙 Büyücü|⛄ Kardan Adam|🦖 Dinozor|🎭 Nasreddin Hoca|🏹 Robin Hood|🕵️ Dedektif|🐺 Kurt Adam|🌙 Ay|☀️ Güneş|🌋 Yanardağ|🌈 Gökkuşağı|🌵 Kaktüs|🏝️ Ada|🗼 Kule|🎡 Dönme Dolap|🛝 Kaydırak|💣 Bomba|🧲 Mıknatıs|🔦 El Feneri|📚 Kitap|🎁 Hediye|🪁 Uçurtma|🎂 Doğum Günü Pastası`.split('|').map(t=>{const k=t.indexOf(' ');return [t.slice(0,k),t.slice(k+1)]})
 export const emoji=w=>words.find(q=>q[1]===w)?.[0]||'❓'
 const norm=t=>String(t||'').toLocaleLowerCase('tr').replace(/[âîû]/g,c=>({â:'a',î:'i',û:'u'})[c]).replace(/[^a-zçğıöşü0-9]/g,'')
-const plain=t=>norm(t).replace(/[çğıöşü]/g,c=>({ç:'c',ğ:'g',ı:'i',ö:'o',ş:'s',ü:'u'})[c])
+export const plain=t=>norm(t).replace(/[çğıöşü]/g,c=>({ç:'c',ğ:'g',ı:'i',ö:'o',ş:'s',ü:'u'})[c])
 export const same=(a,b)=>plain(a)===plain(b)
 export function newWord(g){
  const used=new Set([...(g.wordsUsed||[]),...g.people.map(p=>p?.secret)]),left=words.map(w=>w[1]).filter(w=>!used.has(w)),w=left[Math.floor(Math.random()*left.length)]
