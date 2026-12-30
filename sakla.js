@@ -1,5 +1,5 @@
 // Eşya Saklambacı: ebe gözünü kapatır, saklananlar eşyaya dönüşür, ebe asayla patlatarak arar.
-import {clear,movers,place,inPool,fixtures,applyGone,applyMoved} from './harita.js'
+import {clear,movers,place,inPool,fixtures,decor,above,applyGone,applyMoved} from './harita.js'
 import {fresh,WAND,kinds,size} from './saka.js'
 const {random,floor,hypot,sin,cos,min,max,PI,abs}=Math
 export const HIDE=30,COST=6,GAIN=20
@@ -7,9 +7,9 @@ export const HIDE=30,COST=6,GAIN=20
 export const things=[['Fıçı',.34,.95,3],['Kasa',.33,.62,3],['Kova',.2,.42,3],['Çöp kutusu',.25,.72,3],['Mantar',.3,.62,2],['Bal kabağı',.3,.46,2],['Hediye',.27,.56,1],['Kitap yığını',.23,.5,1],['Tabure',.25,.55,1],['Vazo',.2,.75,1],['Odun yığını',.42,.55,3],['Bahçe cücesi',.22,.82,2],['Dünya küresi',.25,.78,1],['Davul',.3,.5,1],['Kaktüs',.23,.85,3],['Koli',.34,.48,3],['Oyuncak ayı',.26,.68,1],['Koni',.24,.68,3],['Güğüm',.21,.72,3],['Karpuz',.24,.4,3],
  // evin kendi eşyaları
  ['Koltuk',.72,1.65],['Kanepe',1.1,1.65],['Bank',.8,1],['Şezlong',.6,.85],['Şezlong',.6,.85],['Şezlong',.6,.85],['Çalı',.6,.72],['Mangal',.42,1],['Mısır makinesi',.55,1.35],['Piyano taburesi',.34,.62],['Buzdolabı',.62,2.12]]
-export const floorItems=[8,9,10,11,12,16,17] // yerde duran yastık ve toplar da kılık olur
-export const nameOf=k=>k>199?kinds[k-200]:k>99?{pot:'Saksı',lamp:'Lamba',chair:'Sandalye'}[movers[k-100]?.k]:things[k]?.[0]
-export const bodyOf=k=>{if(k>199)return [size(k-200),size(k-200)*(k<210?1:2)];if(k>99){const m=movers[k-100];return [m.k==='chair'?.4:max(.18,m.r),m.k==='pot'?m.s*(m.y?.9:.8)+.1:m.h-m.y]}return [things[k][1],things[k][2]]}
+export const floorItems=[0,1,2,3,4,5,6,7,8,9,10,11,12,16,17] // yerde duran yastık ve toplar da kılık olur
+export const nameOf=k=>k>299?decor[k-300]?.name:k>199?kinds[k-200]:k>99?{pot:'Saksı',lamp:'Lamba',chair:'Sandalye'}[movers[k-100]?.k]:things[k]?.[0]
+export const bodyOf=k=>{if(k>299){const d=decor[k-300];return !d||d.mount?[0,0]:[max(.14,min(1.2,d.hw,d.hd)),d.h]}if(k>199)return [size(k-200),size(k-200)*(k===208||k===209?1:2)];if(k>99){const m=movers[k-100];return [m.k==='chair'?.4:max(.18,m.r),m.k==='pot'?m.s*(m.y?.9:.8)+.1:m.h-m.y]}return [things[k][1],things[k][2]]}
 // Yeni eşyalar yakıştıkları yerde durur: x, z, olabilecek türler, yön (boşsa rastgele). Her tur bazıları eksik kalır.
 const spots=[
  // kulübe: şömine odunu, kitaplık dibinde kitaplar, çalışma masasının küresi
@@ -98,7 +98,7 @@ export function playHide(g,i,a,note){
  const p=g.people[i],h=g.hide,now=Date.now(),me=role(g,i)
  if(g.phase!=='play')return
  if(a.type==='become'&&me==='hider'){
-  const k=a.k;if(!Number.isInteger(k)||!(k>=0&&k<things.length||k>99&&movers[k-100]||floorItems.includes(k-200))||now-(p.changed||0)<(h.stage==='seek'?2500:250))return
+  const k=a.k;if(!Number.isInteger(k)||!(k>=0&&k<things.length||k>99&&movers[k-100]||floorItems.includes(k-200)||decor[k-300])||now-(p.changed||0)<(h.stage==='seek'?2500:250))return
   p.changed=now;p.prop=k;p.pose=0;event(g,{k:'become',i,at:[p.x,p.z]});return
  }
  if(a.type==='whistle'&&me==='hider'&&h.stage==='seek'){
@@ -116,6 +116,7 @@ export function playHide(g,i,a,note){
   else if(a.t==='m'&&movers[a.id]&&!h.gone.includes(a.id+1000)){e.hit='m';e.was=a.id+100;h.gone.push(a.id+1000);h.power-=COST;applyGone(h.gone);applyMoved(g.moved)}
   else if(a.t==='f'&&fixtures[a.id]&&!h.gone.includes(a.id+2000)){e.hit='f';e.was=fixtures[a.id][0];h.gone.push(a.id+2000);h.power-=COST;applyGone(h.gone)}
   else if(a.t==='i'&&floorItems.includes(a.id)&&!h.gone.includes(a.id+3000)){e.hit='i';e.was=a.id+200;h.gone.push(a.id+3000);h.power-=COST}
+  else if(a.t==='o'&&decor[a.id]&&!h.gone.includes(a.id+5000)){e.hit='o';e.was=a.id+300;for(const c of [a.id+5000,...above(a.id,g.items,floorItems)])if(!h.gone.includes(c))h.gone.push(c);h.power-=COST;applyGone(h.gone);applyMoved(g.moved)}
   event(g,e);if(h.power<=0){h.power=0;finish(g,false);h.tired=true}else check(g)
  }
 }

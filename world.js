@@ -384,7 +384,7 @@ export function world({state,go,send,pick,seat,act,sound}){
   if(prop)pose=0
   tp=(third||!!pose||mirror||prop)&&!sit&&part!=='seeker'
   focus+=((sit?1:0)-focus)*e
-  const height=(prop?Math.max(1.25,bodyOf(me.prop)[1]+.35):rest>=0?1.5:low?1.12:1.74)+y+(sit||rest>=0?0:prevG)+(walk?.031*sin((run?15:11)*t):0)
+  const height=(prop?Math.max(me.prop>299&&bodyOf(me.prop)[1]===0?1.9:1.25,Math.min(2.6,bodyOf(me.prop)[1]+.35)):rest>=0?1.5:low?1.12:1.74)+y+(sit||rest>=0?0:prevG)+(walk?.031*sin((run?15:11)*t):0)
   camTarget.set(sit?sin(a)*2.62:x,sit?1.62:height,sit?cos(a)*2.62:z)
   camPos.lerp(camTarget,sit||rest>=0||focus>.03?e:1-Math.exp(-dt*23))
   camera.position.copy(camPos);camera.position.y+=.54*sin(focus*PI)

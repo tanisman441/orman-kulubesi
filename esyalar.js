@@ -1,9 +1,9 @@
 // Saklambaç eşyaları: çizim, kılık, asa ışını, patlama parçaları.
-import {T,PI,TAU,sin,cos,group,box,egg,cyl,ring,bar,ao,woodTex,batch} from './art.js'
+import {T,PI,TAU,sin,cos,group,box,egg,cyl,ring,bar,ao,woodTex,batch,survey} from './art.js'
 import {things,bodyOf,nameOf,running,role,floorItems} from './sakla.js'
 import {size} from './saka.js'
 import {upholstered} from './room.js'
-import {movers,fixtures,ground,inside,outside,WATER} from './harita.js'
+import {decor,movers,fixtures,ground,inside,outside,WATER} from './harita.js'
 const oak='@#aa5a33',nut='@#70331e',pine='@#d79053',gold='#efac46',iron='#59636e'
 const make=[
  g=>{cyl(g,oak,0,.24,0,.34,.48,.28);cyl(g,oak,0,.71,0,.28,.48,.34);for(const y of [.14,.48,.82])cyl(g,iron,0,y,0,y===.48?.35:.315,.06);cyl(g,nut,0,.94,0,.25,.03)},
@@ -48,14 +48,31 @@ function merge(g){ // tek türün bütün parçaları iki ağda toplanır: ahşa
  }
  return out
 }
+// Tablo duvara, avize tavana oturur; yakında duvar ya da tavan yoksa yere konur.
+function hang(d,x,z,a){
+ const out=outside(x,z);if(d.mount==='tavan')return out?[x,ground(x,z),z,a]:[x,d.y0,z,a]
+ let best=null;for(const [u,v] of [[1,0],[-1,0],[0,1],[0,-1]])for(let s=.1;s<1.75;s+=.03){
+  const X=x+u*s,Z=z+v*s;if(inside(X,Z,0,2.7))continue
+  if(!(out&&!(Math.abs(X)<7&&Z<22.6||Z<15.3||X<-16.6&&Z>16.8&&Z<26.2))&&(!best||s<best[0]))best=[s,u,v];break}
+ if(!best)return [x,ground(x,z),z,a]
+ const [s,u,v]=best,k=s+(out?-.01:.02);return [x+u*k,d.y0,z+v*k,Math.atan2(-u,-v)]
+}
+const I4=new T.Matrix4(),O3=new T.Vector3(),D3=new T.Vector3(),PO=new T.Vector3(),PD=new T.Vector3()
+const slab=(o,d,b,m)=>{let s=0,e=1e9;for(const k of ['x','y','z']){const lo=b.min[k]-m,hi=b.max[k]+m;if(Math.abs(d[k])<1e-9){if(o[k]<lo||o[k]>hi)return -1;continue}let p=(lo-o[k])/d[k],q=(hi-o[k])/d[k];if(p>q)[p,q]=[q,p];s=Math.max(s,p);e=Math.min(e,q);if(s>e)return -1}return s}
+function touch(d,m,o,r){ // ışın eşyanın gerçek parçalarına değiyor mu; ufaklarda biraz pay var
+ I4.copy(m).invert();O3.copy(o).applyMatrix4(I4);D3.copy(r).applyMatrix4(I4).sub(PO.set(0,0,0).applyMatrix4(I4))
+ const tiny=Math.max(d.hw*2,d.hd*2,d.h)<.6,s=slab(O3,D3,d.box,tiny?.07:.02);if(s<0||tiny)return s
+ let best=-1;for(const p of d.parts){if(p.soft)continue;PO.copy(O3).applyMatrix4(p.i);PD.copy(D3).add(O3).applyMatrix4(p.i).sub(PO);const q=slab(PO,PD,p.b,.002);if(q>=0&&(best<0||q<best))best=q}return best
+}
 export function hideStage(scene,knocks,shadow,items){
  const mats=[true,false].map(w=>new T.MeshStandardMaterial({vertexColors:true,map:w?woodTex:null,roughness:.78})),root=group(scene),hidden=new T.Matrix4().makeScale(0,0,0)
- const shade=ao(new T.Group(),0,0,0,1,1);let kinds=null,shadeSet=null,propsKey='',goneKey='',list=[],goneSet=new Set()
+ const shade=ao(new T.Group(),0,0,0,1,1);survey();let kinds=null,shadeSet=null,propsKey='',goneKey='',list=[],goneSet=new Set()
  const build=()=>{kinds=make.map(f=>{const g=new T.Group();f(g);return {parts:merge(g),sets:[]}})}
  const at=(k,x,y,z,a)=>new T.Matrix4().makeRotationY(a).setPosition(x,y,z)
  function lay(props,gone){ // yer ve patlamış olanlar
   const pk=props?props.map(q=>q.join()).join(';'):'',gk=(gone||[]).join();if(kinds&&pk===propsKey&&gk===goneKey)return
   goneKey=gk;goneSet=new Set(gone||[]);shadow()
+  decor.forEach((d,j)=>{const off=goneSet.has(j+5000);if(!!d.off===off)return;d.off=off;d.o.visible=!off;for(const r of d.raw){r.a.setMatrixAt(r.i,off?hidden:r.im);r.a.instanceMatrix.needsUpdate=true}})
   if(!kinds||pk!==propsKey){
    propsKey=pk;if(!kinds)build()
    for(const k of kinds){k.sets.forEach(m=>{root.remove(m);m.dispose()});k.sets=[]}if(shadeSet){root.remove(shadeSet);shadeSet.dispose()}
@@ -67,7 +84,12 @@ export function hideStage(scene,knocks,shadow,items){
    const [w,d]=shadeOf(q.k);shadeSet.setMatrixAt(j,off?hidden:new T.Matrix4().makeRotationY(q.a).multiply(new T.Matrix4().makeRotationX(-PI/2)).scale(new T.Vector3(w,d,1)).setPosition(q.x,q.y+.011,q.z))});if(shadeSet)shadeSet.instanceMatrix.needsUpdate=true
  }
  function costume(k){
-  const g=group(scene);if(k>199){const c=items()[k-200].clone();c.position.set(0,size(k-200)*(k<210?.5:1),0);c.rotation.set(0,0,0);c.scale.setScalar(1);c.visible=true;g.add(c);const w=size(k-200)*3;ao(g,0,.002,0,w,w)}
+  const g=group(scene);if(k>299){
+   const d=decor[k-300],n=group(g),i=g.userData.in=group(n),turn=Math.abs(sin(d.front))>.5;n.rotation.y=-d.front;if(d.mount==='duvar')n.position.z=turn?d.hw:d.hd
+   i.position.set(-d.cx,-d.box.min.y,-d.cz)
+   for(const p of d.parts){const m=p.sprite?new T.Sprite(p.c):new T.Mesh(p.g,p.c);p.l.decompose(m.position,m.quaternion,m.scale);m.castShadow=m.receiveShadow=!!p.cast;i.add(m)}
+   batch(i);g.position.y=-50}
+  else if(k>199){const c=items()[k-200].clone();c.position.set(0,size(k-200)*(k===208||k===209?.5:1),0);c.rotation.set(0,0,0);c.scale.setScalar(1);c.visible=true;g.add(c);const w=size(k-200)*3;ao(g,0,.002,0,w,w)}
   else if(k>99){const c=knocks.list[k-100].b.clone();c.position.set(0,0,0);c.rotation.set(0,0,0);c.traverse(o=>{o.visible=true});g.add(c)}
   else{if(!kinds)build();for(const [b,w] of kinds[k].parts){const m=new T.Mesh(b,mats[w?0:1]);m.castShadow=m.receiveShadow=true;g.add(m)}ao(g,0,.002,0,...shadeOf(k))}
   return g
@@ -87,11 +109,12 @@ export function hideStage(scene,knocks,shadow,items){
     const p=g.people[i],k=running(g)&&p&&p.prop!=null?p.prop:null;let w=wear[i]
     if(w&&w.k!==k){scene.remove(w.o);wear[i]=w=null;moved=1}
     if(k==null)continue
-    const me=i===g.you,x=me?self.x:p.x,z=me?self.z:p.z,y=(me?self.y:p.y||0)+Math.max(ground(x,z),WATER-.25),a=me?self.yaw:p.yaw
+    const me=i===g.you,a=me?self.yaw:p.yaw,own=k>299&&decor[k-300].mount?decor[k-300]:null;let x=me?self.x:p.x,z=me?self.z:p.z,y=(me?self.y:p.y||0)+Math.max(ground(x,z),WATER-.25),face=null
+    if(own){const q=hang(own,x,z,a);[x,y,z]=q;if(own.mount==='duvar'&&q[3]!==a)face=q[3]}
     if(!w){w=wear[i]={k,o:costume(k),a:a+PI,x,y,z};moved=1}
     if(me?self.walk:p.walk)w.a+=Math.atan2(sin(a+PI-w.a),cos(a+PI-w.a))*(1-Math.exp(-dt*12))
     const e=me?1:1-Math.exp(-dt*14),d=Math.abs(x-w.x)+Math.abs(z-w.z);if(d>.004)moved=1;if(d>4){w.x=x;w.z=z}w.x+=(x-w.x)*e;w.z+=(z-w.z)*e;w.y+=(y-w.y)*e
-    w.o.position.set(w.x,w.y,w.z);w.o.rotation.y=w.a
+    if(face!=null)w.a=face;w.o.position.set(w.x,w.y,w.z);w.o.rotation.y=w.a
    }
    if(moved&&t>shadowAt){shadowAt=t+.12;moved=0;shadow()}
    let live=false;B.forEach((b,i)=>{if(b.life<=0)return;b.life-=dt;live=true;b.v.y-=9*dt;b.p.addScaledVector(b.v,dt);const lo=ground(b.p.x,b.p.z)+b.s*.5;if(b.p.y<lo){b.p.y=lo;b.v.y*=-.35;b.v.x*=.7;b.v.z*=.7}b.r+=dt*7;const s=b.s*Math.min(1,Math.max(0,b.life)*3);bits.setMatrixAt(i,M.compose(b.p,Q.setFromEuler(E.set(b.r,b.r*.7,0)),V.set(s,s*.7,s*1.2)))})
@@ -101,7 +124,7 @@ export function hideStage(scene,knocks,shadow,items){
   boom(from,to,kind,big){
    W.set(...to);const l=from.distanceTo(W)||.01;beam.position.lerpVectors(from,W,.5);beam.quaternion.setFromUnitVectors(V.set(0,1,0),M.lookAt(W,from,new T.Vector3(0,1,0))&&new T.Vector3().copy(W).sub(from).normalize());beam.scale.set(.035,l,.035);beamT=.22
    if(kind==null&&!big)return
-   flash.position.copy(W);flashT=.35;const c=new T.Color(kind==null?'#efac46':kind>199?'#e2a03c':kind>99?'#c8643c':tint[kind])
+   flash.position.copy(W);flashT=.35;const c=new T.Color(kind==null?'#efac46':kind>299?decor[kind-300].color:kind>199?'#e2a03c':kind>99?'#c8643c':tint[kind])
    for(let i=0;i<(big?40:24);i++){const b=B[bn],a=Math.random()*TAU,s=1+Math.random()*2.6;b.life=.9+Math.random()*.7;b.p.copy(W);b.v.set(cos(a)*s,1.5+Math.random()*3.2,sin(a)*s);b.r=Math.random()*6;b.s=.05+Math.random()*.1;bits.setColorAt(bn,big&&i%3===0?new T.Color('#ffd86b'):c.clone().offsetHSL(0,0,(Math.random()-.5)*.18));bn=(bn+1)%N}
    bits.instanceColor.needsUpdate=true
   },
@@ -119,10 +142,12 @@ export function hideStage(scene,knocks,shadow,items){
     let y=o.y+d.y*s;if(y>Y+h+.04||y<Y-.04){const s2=((y>Y+h?Y+h:Y)-o.y)/d.y;if(!(s2>=s&&s2<=e))return;s=s2}
     if(s<wall+.1&&(!best||s<best.s))best={t,id,k,s,x:X,z:Z,y:Y,h,r:R}
    }
+   const len=Math.sqrt(q)||1e-6,look=(t,id,k,d,m)=>{const s=touch(d,m,o,r.direction);if(s>=0&&s*len<=reach+.5&&s<wall+.12&&(!best||s<best.s))best={t,id,k,s,x:m.elements[12],z:m.elements[14]}}
+   decor.forEach((e,j)=>{if(!e.off)look('o',j,j+300,e,e.o.matrixWorld)})
    list.forEach(p=>{if(!goneSet.has(p.id))put(p.id<2000?'d':'f',p.id%2000,p.k,p.x,p.y,p.z,...bodyOf(p.k))})
    movers.forEach((m,j)=>{if(!goneSet.has(j+1000))put('m',j,j+100,m.x,m.y,m.z,...bodyOf(j+100))})
-   for(const k of floorItems){const q=g.items?.[k];if(q&&q.by<0&&!goneSet.has(k+3000))put('i',k,k+200,q.x,q.y-size(k),q.z,Math.max(.16,size(k)),size(k)*2)}
-   if(seek)g.people.forEach((p,i)=>{if(role(g,i)!=='hider')return;const w=wear[i];if(w)put('p',i,w.k,w.x,w.y,w.z,...bodyOf(w.k));else if(buddies[i]?.root.visible){const b=buddies[i].root.position;put('p',i,null,b.x,b.y,b.z,.32,1.5)}})
+   for(const k of floorItems){const q=g.items?.[k];if(q&&q.by<0&&!goneSet.has(k+3000))put('i',k,k+200,q.x,q.y-size(k),q.z,Math.max(k<8?.1:.16,size(k)),size(k)*2)}
+   if(seek)g.people.forEach((p,i)=>{if(role(g,i)!=='hider')return;const w=wear[i];if(w&&w.k>299){w.o.updateWorldMatrix(true,true);look('p',i,w.k,decor[w.k-300],w.o.userData.in.matrixWorld)}else if(w)put('p',i,w.k,w.x,w.y,w.z,...bodyOf(w.k));else if(buddies[i]?.root.visible){const b=buddies[i].root.position;put('p',i,null,b.x,b.y,b.z,.32,1.5)}})
    const s=best?best.s:Math.min(wall,reach);return {best,at:[o.x+d.x*s,o.y+d.y*s,o.z+d.z*s].map(v=>+v.toFixed(2))}
   }
  }

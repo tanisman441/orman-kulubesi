@@ -1,6 +1,6 @@
 import {doorway} from './odalar.js'
 import {sofas,rooms,garden,pool} from './harita.js'
-import {T,PI,TAU,cos,sin,rnd,pick,tex,mat,group,box,egg,cyl,ring,line,bar,plane,ao,glow,light,batch} from './art.js'
+import {T,PI,TAU,cos,sin,rnd,pick,tex,mat,group,box,egg,cyl,ring,line,bar,plane,ao,glow,light,batch,item} from './art.js'
 const oak='@#aa5a33',nut='@#70331e',dark='@#482319',pine='@#d79053',gold='#efac46',walls='#92a451',cream='#fff0c3'
 const spines=['#d05937','#587c7c','#dbab4c','#f3d291','#983c33','#64a493','#55404a']
 const green=['#66883b','#8eb742','#348054','#a9c94d']
@@ -14,7 +14,7 @@ const wool=tex(1024,768,(g,w,h)=>{
  }
  for(let i=0;i<60000;i++){g.fillStyle=rnd()<.5?'#22000017':'#ffffff0f';g.fillRect(rnd()*w,rnd()*h,3,1)}
 })
-export function rug(p,x,z,w,d){plane(p,new T.MeshStandardMaterial({map:wool}),x,.012,z,w,d,true)}
+export function rug(p,x,z,w,d){plane(item(p,'Halı'),new T.MeshStandardMaterial({map:wool}),x,.012,z,w,d,true)}
 export function pot(p,x,y,z,s=1,flower=false){
  let a=group(p,x,y,z);a.scale.setScalar(s)
  ao(a,0,0,0,.8,.74);cyl(a,'#a9472a',0,.16,0,.205,.32,.135);cyl(a,'#db6c3d',0,.295,0,.23,.073);cyl(a,dark,0,.329,0,.19,.025)
@@ -30,7 +30,7 @@ export function pot(p,x,y,z,s=1,flower=false){
  }
 }
 function hanging(p,x,y,z){
- let a=group(p,x,y,z)
+ let a=item(p,'Sarkan bitki','tavan',0,x,y,z)
  for(let i=-1;i<2;i++)bar(a,pine,[0,.92,0],[.19*i,0,.15*(i===0?1:-1)],.012)
  cyl(a,'#c96438',0,0,0,.26,.33,.14);cyl(a,'#f49753',0,.13,0,.28,.07)
  for(let j=0;j<6;j++){
@@ -42,7 +42,7 @@ function hanging(p,x,y,z){
  }
 }
 export function shelf(p,x,z,a=0){
- let o=group(p,x,0,z,a);ao(o,0,0,0,2.8,1.6)
+ let o=item(p,'Kitaplık','',0,x,0,z,a);ao(o,0,0,0,2.8,1.6)
  box(o,dark,0,1.44,-.27,1.82,2.84,.07)
  for(let k of [-1,1]){
   box(o,oak,k*.91,1.46,0,.13,2.88,.62,.02)
@@ -67,7 +67,7 @@ export function shelf(p,x,z,a=0){
  box(o,nut,0,3,0,1.95,.11,.69,.026)
 }
 export function painting(p,x,y,z,w,h,ang=0){
- const a=group(p,x,y,z,ang)
+ const a=item(p,'Tablo','duvar',0,x,y,z,ang)
  box(a,nut,0,0,0,w+.17,h+.17,.09,.026);box(a,gold,0,0,.055,w+.058,h+.058,.034)
  const map=tex(384,272,(g,W,H)=>{
   let sky=g.createLinearGradient(0,0,0,H);sky.addColorStop(0,'#87bdb0');sky.addColorStop(1,'#ffdf8c');g.fillStyle=sky;g.fillRect(0,0,W,H)
@@ -108,14 +108,15 @@ export function windowWall(root,width,cx,w,walls='#92a451'){
  for(let j=0;j<=4;j++)box(root,nut,l+j*w/4,2.08,.122,j===0||j===4?.166:.071,2.79,.24)
  box(root,nut,cx,2.79,.137,w,.067,.13)
  for(let k of [-1,1]){
+  const c=item(root,'Perde','duvar')
   for(let j=0;j<5;j++){
-   const q=group(root,cx+k*(w/2-j*.114),3.62,.34+j%2*.059)
+   const q=group(c,cx+k*(w/2-j*.114),3.62,.34+j%2*.059)
    const a=box(q,j%2?'#e0a154':'#edb768',0,-1.48,0,.163,3.06,.14,.057)
    a.rotation.z=k*(.023*j)
   }
   hanging(root,cx+k*(w/2-.89),3.11,.54)
  }
- pot(root,cx+.34,.813,.23,.92,true)
+ pot(item(root,'Saksı'),cx+.34,.813,.23,.92,true)
  for(let y of [.16,.82,3.74])box(root,nut,0,y,y===.82?-.2:.135,width,.17,.17)
 }
 export function chair(p,c){
@@ -129,7 +130,7 @@ export function chair(p,c){
  for(let i=-2;i<3;i++)cyl(p,c,i*.139,.932,-.36,.032,.618)
 }
 function hearth(p){
- const a=group(p,3.43,0,-5.51)
+ const a=item(p,'Şömine','',0,3.43,0,-5.51)
  ao(a,0,0,0,4.36,2.8)
  box(a,'#8a5341',0,2.25,-.21,2.1,4.5,.69)
  box(a,'#39201c',0,.82,.275,1.81,1.6,.38)
@@ -210,20 +211,20 @@ export function room(scene){
  painting(s,5.68,2.53,-5.84,1.43,1.1)
  painting(s,6.86,2.47,-1.38,1.83,1.34,-PI/2)
  hearth(s)
- const side=group(s,-3.6,0,-3.85,-.28)
+ const side=item(s,'Çalışma masası','',0,-3.6,0,-3.85,-.28)
  ao(side,0,0,0,3.66,2.76)
  box(side,oak,0,.895,0,2.43,.148,1.49,.069)
  for(let i of [-1,1])for(let j of [-1,1])box(side,nut,i*.96,.44,j*.54,.13,.88,.13)
  pot(side,-.36,.97,0,.85,true)
  for(let j=0;j<3;j++)box(side,pick(spines),.55,1.02+j*.102,0,.52,.1,.68,.019).rotation.y=j*.21
  for(let [x,z] of [[-4.65,-.89],[4.23,3.55]]){
-  cyl(s,oak,x,.62,z,.632,.12);cyl(s,nut,x,.32,z,.112,.65,.176);cyl(s,nut,x,.051,z,.4,.09,.5)
+  const o=item(s,'Sehpa');cyl(o,oak,x,.62,z,.632,.12);cyl(o,nut,x,.32,z,.112,.65,.176);cyl(o,nut,x,.051,z,.4,.09,.5)
  }
  for(let x of [-3.6,0,3.6]){
   let z=x===0?0:-3.85
-  cyl(s,dark,x,3.91,z,.016,1.06);cyl(s,'#255851',x,3.37,z,.148,.33,.498)
-  ring(s,gold,x,3.205,z,.49,.025);egg(s,'!#ffeca2',x,3.19,z,.136)
-  glow(s,x,3.09,z,1.67,0xffdc76,.28)
+  const o=item(s,'Avize','tavan');cyl(o,dark,x,3.91,z,.016,1.06);cyl(o,'#255851',x,3.37,z,.148,.33,.498)
+  ring(o,gold,x,3.205,z,.49,.025);egg(o,'!#ffeca2',x,3.19,z,.136)
+  glow(o,x,3.09,z,1.67,0xffdc76,.28)
  }
   for(let x of [-3.9,-2.2,-.87])glow(s,x,2.28,-5.88,4.65,0xfff4b6,.26)
  for(let n=0;n<5;n++){

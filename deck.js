@@ -1,4 +1,4 @@
-import {T,PI,TAU,cos,sin,tex,group,box,egg,cyl,ring,bar,line,plane,ao,batch,mat} from './art.js'
+import {T,PI,TAU,cos,sin,tex,group,box,egg,cyl,ring,bar,line,plane,ao,batch,mat,item} from './art.js'
 import {animals,ids,angles,colors} from './rules.js'
 import {starCard,starBack} from './yildiz.js'
 import {chair} from './room.js'
@@ -123,7 +123,7 @@ export function makeDeck(){
 }
 export function board(root,deck,index){
  const seat=group(root,0,0,0,angles[index]),base=group(seat),chairObj=group(seat,0,0,2.013,PI)
- chair(chairObj,colors[index]);batch(chairObj);ao(seat,0,0,2,1.62,1.51)
+ const own=item(chairObj,'Sandalye');chair(own,colors[index]);ao(own,0,0,.013,1.62,1.51);batch(chairObj)
  let pivots=[],faces=[]
  for(let row=0;row<3;row++){
   const z=.769+.269*row,y=.992-.103*row
@@ -154,7 +154,7 @@ function cup(p,x,z,c){
  for(let j=0;j<4;j++)box(b,cream,.054*cos(j*1.7),.249,.051*sin(j*1.7),.042,.032,.041,.007).rotation.y=j
 }
 export function table(scene){
- const p=group(scene);ao(p,0,.012,0,5.87,5.87)
+ const p=item(scene,'Büyük masa');ao(p,0,.012,0,5.87,5.87)
  cyl(p,walnut,0,.659,0,1.731,.162,1.68,80);cyl(p,'@#90502e',0,.741,0,1.737,.049,1.749,96)
  ring(p,oak,0,.738,0,1.731,.031);ring(p,gold,0,.689,0,1.723,.008)
  const top=tex(1024,1024,(g,w,h)=>{

@@ -13,6 +13,7 @@ export const inPool=(x,z)=>x>pool[0]&&x<pool[1]&&z>pool[2]&&z<pool[3]
 export function ground(x,z){ // ayağın bastığı yükseklik
  if(z<15)return 0
  if(inPool(x,z)){const d=Math.min(1,Math.min(x-pool[0],pool[1]-x,z-pool[2],pool[3]-z)/1.1);return -.95*d*d*(3-2*d)}
+ if(broken.some(d=>d.name==='Trambolin'))return 0
  const r=hypot(x-tramp[0],z-tramp[1]);return r<tramp[2]?.5*Math.min(1,(tramp[2]-r)/.25):0
 }
 export const level=(x,z)=>inPool(x,z)?WATER:ground(x,z)
@@ -41,11 +42,22 @@ export const rests=[...sofas.flatMap(([x,z,a,two])=>(two?[-.54,.54]:[0]).map(dx=
 const solid=[[0,0,1.75],...angles.map(a=>[sin(a)*2,cos(a)*2,.54]),[-4.65,-.89,.61],[4.23,3.55,.62],[4.91,-2.03,.34],[2.29,4.9,.32],[-5.81,1.86,.32],
  [-4,12.5,.62],[4,12.5,.62],[-10.4,12.5,.95],[...pedestal,.3],[...grill,.45],[...parasol,.55],...trees.map(([x,z])=>[x,z,.38])]
 // devrilenlerin yeri asayla değişebilir; engel de onunla taşınır
-const homes=movers.map(m=>[m.x,m.z,m.y,m.h]),marks=movers.map(m=>{const on=m.y===0&&(m.z>6||m.k==='chair'),e=[on?m.x:999,m.z,m.k==='chair'?.42:m.r*.8];solid.push(e);return [e,on]})
+const fixed=solid.length,homes=movers.map(m=>[m.x,m.z,m.y,m.h]),marks=movers.map(m=>{const on=m.y===0&&(m.z>6||m.k==='chair'),e=[on?m.x:999,m.z,m.k==='chair'?.42:m.r*.8];solid.push(e);return [e,on]})
 let lost=new Set() // saklambaçta patlatılanlar
+// Sahnedeki öbür bütün eşyalar (tablo, avize, kitaplık, ağaç…): çizilirken art.js'teki item() ile kaydolur
+export const decor=[]
+let broken=[]
+const foot=(d,x,z,m)=>{const u=x-d.x,v=z-d.z,c=cos(d.a),s=sin(d.a);return abs(u*c-v*s)<d.hw+m&&abs(u*s+v*c)<d.hd+m}
+export const above=(id,items,kinds)=>{ // bu eşya patlayınca üstündekiler de gider
+ const d=decor[id],top=d.y0+d.h,on=(x,y,z)=>!d.mount&&y>.3&&y<top+.3&&foot(d,x,z,0),out=[]
+ movers.forEach((m,j)=>{if(on(m.x,m.y,m.z))out.push(j+1000)});for(const k of kinds){const q=items[k];if(q&&q.by<0&&on(q.x,q.y,q.z))out.push(k+3000)}
+ decor.forEach((e,j)=>{if(e.up.includes(id))out.push(j+5000)});return out
+}
 const open=new Set();let freed=[];export const applyGone=a=>{
+ broken=(a||[]).filter(k=>k>4999&&decor[k-5000]).map(k=>decor[k-5000]).filter(d=>!d.mount&&d.h>.2)
  freed=(a||[]).filter(k=>k>1999&&k<2003).map(k=>fixtures[k-2000])
  lost=new Set((a||[]).filter(k=>k>999&&k<2000).map(k=>k-1000));open.clear()
+ for(const d of broken)for(let i=0;i<fixed;i++)if(foot(d,solid[i][0],solid[i][1],.05))open.add('s'+i)
  for(const k of a||[])if(k>1999&&k<3000){const [,x,z]=fixtures[k-2000];blocks.forEach((b,i)=>{if(x>b[0]&&x<b[1]&&z>b[2]&&z<b[3])open.add('b'+i)});solid.forEach((q,i)=>{if(q[0]===x&&q[1]===z)open.add('s'+i)})}
 }
 export function applyMoved(o){
@@ -59,7 +71,7 @@ export const cage={x:-1.8,z:27,r:1.25,shut:false}
 export const applyCage=v=>{cage.shut=!!v}
 export const inCage=(x,z)=>abs(x-cage.x)<cage.r&&abs(z-cage.z)<cage.r
 export const jailed=p=>cage.shut&&inCage(p.x,p.z)&&!atTable(p)&&!(p.rest>=0)
-const bars=(x,z)=>{const dx=x-cage.x,dz=z-cage.z,d=Math.max(abs(dx),abs(dz));return d>cage.r-.3&&d<cage.r+.3&&!(!cage.shut&&dz<0&&abs(dx)<.4)}
+const bars=(x,z)=>{if(broken.some(d=>d.name==='Kafes'))return false;const dx=x-cage.x,dz=z-cage.z,d=Math.max(abs(dx),abs(dz));return d>cage.r-.3&&d<cage.r+.3&&!(!cage.shut&&dz<0&&abs(dx)<.4)}
 export function offBars(x,z){ // kapı kapanınca parmaklığa denk gelen: içerideki içeri, dışarıdaki dışarı kayar
  if(!cage.shut||!bars(x,z))return [x,z]
  const dx=x-cage.x,dz=z-cage.z,d=Math.max(abs(dx),abs(dz)),k=(d<cage.r?.85:cage.r+.36)/d;return [cage.x+dx*k,cage.z+dz*k]
@@ -69,6 +81,7 @@ export const inside=(x,z,r=0,y=0)=>rooms.some(([a,b,c,d])=>x>a+.15+r&&x<b-.15-r&
 export function clear(x,z){
  if(bars(x,z))return false
  if(solid.some(([a,b,r],i)=>!open.has('s'+i)&&hypot(x-a,z-b)<r+.245))return false
+ if(broken.length&&inside(x,z,.3)&&broken.some(d=>foot(d,x,z,.3)))return true
  if(z<5.24&&abs(x)<6.06&&z>-5.24)return freed.some(f=>hypot(x-f[1],z-f[2])<1.2)||!(x<-1.51&&z< -2.24)&&!(x>-.34&&z<-4.57)&&!(x>4.28&&z< -2.22)&&!(x>2.26&&z>3.92)&&!(x< -5&&z>-.46)&&!(abs(x)>5.44&&(abs(z)>1.15||x>0))
  return (z>6||z>5.2&&abs(x)<.66)&&inside(x,z,.3)&&!blocks.some(([a,b,c,d],i)=>!open.has('b'+i)&&x>a-.245&&x<b+.245&&z>c-.245&&z<d+.245)
 }
