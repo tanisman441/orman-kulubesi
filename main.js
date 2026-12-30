@@ -537,7 +537,7 @@ function bind(){
  $('preview').onclick=preview
 
  $('custom').onclick=()=>ozel.pool&&s.mode!=='custom'?useOwn():ownCards()
- $('slap').onclick=()=>stage.slap();$('slap').onpointerdown=e=>{if(racing(s)){$('slap').setPointerCapture(e.pointerId);stage.charge(true)}};$('slap').onpointerup=$('slap').onpointercancel=()=>stage.charge(false);$('kiss').onclick=()=>stage.slap('kiss');$('jump').onclick=()=>stage.jump();$('crouch').onclick=()=>$('crouch').classList.toggle('on',stage.crouch());$('emote').onclick=()=>stage.menu.active?stage.menu.close():stage.menu.open();$('cam').onclick=()=>stage.view()
+ $('slap').onclick=()=>stage.slap();$('slap').onpointerdown=e=>{if(racing(s)){stage.charge(true);try{$('slap').setPointerCapture(e.pointerId)}catch{}}};$('slap').onpointerup=$('slap').onpointercancel=()=>stage.charge(false);$('kiss').onclick=()=>stage.slap('kiss');$('jump').onclick=()=>stage.jump();$('crouch').onclick=()=>$('crouch').classList.toggle('on',stage.crouch());$('emote').onclick=()=>stage.menu.active?stage.menu.close():stage.menu.open();$('cam').onclick=()=>stage.view()
  $('wave').onclick=()=>send('wave');$('sound').onclick=()=>{audio=!audio;sound();draw()}
  $('screen').onclick=async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen()}catch{notify('Tam ekran için F11 tuşunu kullan.')}}
  $('book').onclick=()=>panel('book','Tur geçmişi','<div class="list">'+(s.history.slice().reverse().map(h=>'<div><small>'+esc(s.people[h.i]?.name)+'</small><br>'+esc(h.text)+' <b>'+esc(h.reply||'')+'</b></div>').join('')||'<p>Henüz hamle yok.</p>')+'</div>')

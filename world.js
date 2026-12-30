@@ -58,9 +58,9 @@ export function world({state,go,send,pick,seat,act,sound}){
  const laneNow=()=>{const g=state();return racing(g)?g.race.lanes[g.you]:undefined}
  const raceClock=g=>(Date.now()+skew-g.race.t0)/1000
  const canToss=()=>{const g=state();return laneNow()!=null&&g.race.stage==='run'&&z-AZ>=isle.E-.25&&$('panel').hidden}
- const swell=()=>{const q=((now-chargeAt)/.95)%2;return q>1?2-q:q}
+ const swell=()=>{const q=((performance.now()/1000-chargeAt)/1.35)%2;return q>1?2-q:q}
  function charge(on){ // basılı tut: güç dolar, bırakınca atar
-  if(on){if(!chargeAt&&canToss())chargeAt=now;return}
+  if(on){if(!chargeAt&&canToss())chargeAt=performance.now()/1000;return}
   if(!chargeAt)return;const c=swell(),d=aimRay().direction;chargeAt=0;if(canToss())go('toss',{d:[d.x,d.y,d.z].map(v=>+v.toFixed(3)),c:+c.toFixed(3)})
  }
  let seatPitch=-.226,aimItem=-1,shake=0,flash=0,now=0,shown=-1,free=false,px=null,edge=0
@@ -74,7 +74,7 @@ export function world({state,go,send,pick,seat,act,sound}){
   try{const q=canvas.requestPointerLock();if(q?.catch)q.catch(no);else if(!canvas.requestPointerLock)free=true}catch(e){no(e)}
  }
  function unlock(){if(!locked())return false;document.exitPointerLock();return true}
- document.addEventListener('pointerlockchange',()=>{$('app').classList.toggle('locked',locked());hover=aimItem=-1;$('hover').textContent='';drag=null})
+ document.addEventListener('pointerlockchange',()=>{chargeAt=0;$('app').classList.toggle('locked',locked());hover=aimItem=-1;$('hover').textContent='';drag=null})
  function look(dx,dy,k=1){
   if(portrait)[dx,dy]=[dy,-dx]
   if(menu.active){menu.move(dx,dy);return}
@@ -307,7 +307,7 @@ export function world({state,go,send,pick,seat,act,sound}){
  })
  window.addEventListener('keyup',e=>{if(e.code==='KeyE'&&chargeAt)charge(false);keys.delete(e.code);if(e.code==='KeyG')menu.close(true);if(e.code==='KeyE'&&state()?.people[state().you]?.hold)act('wand',{off:true})})
  canvas.addEventListener('wheel',e=>{const h=state()?.people[state().you]?.hold;if(h&&now>kickAt){kickAt=now+.06;act('wand',{d:Math.max(1.5,Math.min(8,h.d-Math.sign(e.deltaY)*.5))})}},{passive:true})
- window.addEventListener('blur',()=>{keys.clear();menu.close();drag=null;joypad.onpointerup()})
+ window.addEventListener('blur',()=>{chargeAt=0;keys.clear();menu.close();drag=null;joypad.onpointerup()})
  function sync(g,force=false){
   const i=g.you,p=g.people[i]
   setTrack(racing(g)?g.race.order:null);applyGone(g.mode==='hide'?g.hide?.gone:null);deck.select(g.mode==='party'||g.mode==='hide'||g.mode==='race'?'animals':g.mode,g.names,g.uno);applyMoved(g.moved);applyCage(g.cage);if(g.now)skew=g.now-Date.now()
@@ -380,7 +380,7 @@ export function world({state,go,send,pick,seat,act,sound}){
    const r=+keys.has('KeyD')-keys.has('KeyA')+joyX
    yaw+=(+keys.has('ArrowLeft')-keys.has('ArrowRight'))*dt*1.98
    yaw=Math.atan2(sin(yaw),cos(yaw))
-   low=held||keys.has('KeyC')||lane!=null&&crawling(x,z);run=!low&&(keys.has('ShiftLeft')||keys.has('ShiftRight'))
+   low=held||keys.has('KeyC')||lane!=null&&crawling(x,z);run=!low&&(keys.has('ShiftLeft')||keys.has('ShiftRight')||lane!=null&&Math.hypot(joyX,joyY)>.85)
    if(keys.has('Space')&&y===0){vy=3.75;sound('jump');keys.delete('Space')}
    const speed=dt*(inPool(x,z)&&ground(x,z)<-.4?.62:1)*(low?lane!=null?2:1.25:run?4.7:2.36)/Math.max(1,Math.hypot(f,r))
    let nx=x+(cos(yaw)*r-sin(yaw)*f)*speed,nz=z-(sin(yaw)*r+cos(yaw)*f)*speed
