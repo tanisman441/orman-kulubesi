@@ -29,7 +29,6 @@ export function annex(scene){
   wall(s,c,-7,10.5,9,true,2);wall(s,c,7,10.5,9,true,2);wall(s,c,0,15,14,false,2)
   for(const x of [-7,7])box(s,c,x*.982,2.3,10.5,.03,.01,.01)
   rug(s,-4,12.6,4.6,3.3);rug(s,4,12.6,4.6,3.3);rug(s,0,8.3,2.3,3.4)
-  sofas.slice(3,8).forEach(q=>upholstered(s,...q))
   side(s,-4,12.5);side(s,4,12.5)
   shelf(s,-5.3,6.5);shelf(s,-3.2,6.5)
   { // piyano
@@ -37,7 +36,6 @@ export function annex(scene){
    box(p,'#3a2030',0,.75,0,2.1,1.5,.62,.04);box(p,'#4d2c40',0,1.52,.02,2.2,.08,.72,.02);box(p,'#3a2030',0,.86,.42,2.1,.12,.42,.03)
    for(let i=0;i<24;i++)box(p,'#fff8ea',-.92+i*.08,.935,.46,.074,.03,.3);for(let i=0;i<24;i++)if([1,2,4,5,6].includes(i%7))box(p,'#20141c',-.96+i*.08,.96,.4,.045,.04,.18)
    box(p,cream,0,1.2,.33,.7,.42,.02);for(let k of [-1,1])cyl(p,gold,k*.8,1.63,.05,.05,.16,.07)
-   cyl(p,nut,0,.27,1.05,.09,.54,.2);cyl(p,'#b43e25',0,.57,1.05,.34,.12)
   }
   for(const x of [-5,-2.6,2.6,5])painting(s,x,2.5,14.84,1.5,1.05,PI)
   painting(s,2.3,2.4,6.16,1.3,1);painting(s,5.7,2.6,6.16,1.1,.9);painting(s,-6.84,2.4,7.6,1.4,1,PI/2);painting(s,6.84,2.4,7.6,1.4,1,-PI/2);painting(s,-6.84,2.4,13.3,1.3,1,PI/2);painting(s,6.84,2.4,13.3,1.3,1,-PI/2)
@@ -49,7 +47,6 @@ export function annex(scene){
  { // oyun odası
   const s=group(scene),c='#4f7f93'
   shell(s,7,17,6,15,pale);wall(s,c,12,6,10,false);wall(s,c,17,10.5,9,true);windowWall(group(s,12,0,15,PI),10,0,4.4,c)
-  sofas.slice(8,10).forEach(q=>upholstered(s,...q))
   for(const k of [-1,1]){box(s,'#fff0c3',14.3,.012,10.5+k*1.6,3.9,.012,.06)}
   box(s,'#fff0c3',12.35,.012,10.5,.06,.012,3.2);const arc=new T.Mesh(new T.RingGeometry(4.5,4.56,60,1,PI/2+.42,PI-.84),new T.MeshStandardMaterial({color:'#fff0c3'}));arc.rotation.x=-PI/2;arc.position.set(16.1,.014,10.5);s.add(arc)
   const h=group(s,hoop.x,hoop.y,hoop.z) // pota
@@ -80,7 +77,6 @@ export function annex(scene){
   box(k,'#cfd8d8',-.6,.985,0,.9,.02,.6);box(k,'#8fa0a0',-.6,.99,0,.76,.02,.46);cyl(k,'#cfd8d8',-.6,1.15,-.3,.025,.34);box(k,'#cfd8d8',-.6,1.32,-.2,.04,.04,.24)
   for(let i=0;i<4;i++)cyl(k,['#e6c498','#3c8a83','#ed984b','#9873a6'][i],-2.4+i*.27,1.09,.05,.09,.2,.075)
   egg(k,'#d99a4e',2.5,1.05,.1,.22,.1,.12)
-  const f=group(s,-13.4,0,13.55,PI/2);box(f,'#e9efe6',0,1.05,0,1.1,2.1,1,.08);box(f,'#9fb4ad',0,1.38,.505,1,.012,.02);for(const y of [1.7,1.05])box(f,'#9fb4ad',.4,y,.54,.05,.36,.05,.01);box(f,'#e2503b',-.2,1.75,.51,.12,.12,.02)
   cyl(s,'@#c98a55',-10.4,.8,12.5,.95,.09,.95,48);cyl(s,nut,-10.4,.4,12.5,.12,.78,.2);cyl(s,nut,-10.4,.05,12.5,.42,.09,.52);ao(s,-10.4,0,12.5,3.4,3.4)
   for(let i=0;i<4;i++){const a=i*PI/2+PI/4;cyl(s,cream,-10.4+.62*sin(a),.855,12.5+.62*cos(a),.2,.02);egg(s,['#e2503b','#dfa63b','#8fbe3c','#c98a48'][i],-10.4+.62*sin(a),.9,12.5+.62*cos(a),.09,.06,.09)}
   for(const y of [2.1,2.75]){box(s,oak,-9.2,y,6.32,2.6,.07,.42,.01);for(let i=0;i<8;i++)cyl(s,pick(['#e6c498','#3c8a83','#ed984b','#c0504a']),-10.3+i*.31,y+.13,6.32,.09,.2,.08)}

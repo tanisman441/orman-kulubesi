@@ -58,7 +58,7 @@ function deal(g){
 export const answer=(q,id,g)=>questionsFor(g)[q].includes(id)?'Evet':'Hayır'
 export const clean=(a,l=16)=>String(a||'').replace(/[<>\x00-\x1f\u202a-\u202e]/g,'').trim().slice(0,l)
 export {angles,clear,inside,atTable} from './harita.js'
-import {angles,clear,atTable,jailed,cage} from './harita.js'
+import {angles,clear,atTable,jailed,cage,place} from './harita.js'
 import {follow,fresh,free} from './saka.js'
 export const spawns=[[1.62,4.76],[-3.58,2.44],[3.32,-1.83],[-3.25,-1.1]]
 export const colors=['#ef8c39','#92c74c','#69cbd8','#fc9d9b','#c79be8','#f4d35e','#8fd6a5','#e5738a','#8ea9f0','#d9a679','#b8c2cc','#e8e07a']
@@ -85,7 +85,7 @@ export function reset(g){
  if(g.mode==='celebs')deal(g)
  g.phase='lobby';g.pending=null;g.step++;g.round=1;g.winner=null;g.history=[];delete g.uno;delete g.party
  for(let p of g.people)if(p){p.sit=p.bot;p.up=false;if(!p.bot)p.seat=null;p.closed=[];p.ready=false;p.score=0;delete p.secret;delete p.prop}
- if(hid){fresh(g);g.hide=lobbyHide()}else delete g.hide
+ if(hid){fresh(g);g.hide=lobbyHide();for(const p of g.people)if(p&&!clear(p.x,p.z)){const q=place(p.x,p.z);if(q){[p.x,p.z]=q;p.epoch=(p.epoch||0)+1}}}else delete g.hide
 }
 export function leave(g,i){
  const played=g.people[i]?.sit

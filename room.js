@@ -207,7 +207,6 @@ export function room(scene){
  for(let x of [-4.88,4.88])fairy(s,[x,3.76,-5.8],[x,3.76,5.82],39)
  shelf(s,-5.8,-5.43);shelf(s,1.09,-5.49);shelf(s,6.43,-3.93,-PI/2)
  shelf(s,-6.44,4.38,PI/2);shelf(rear,5.39,.52)
- sofas.slice(0,3).forEach(q=>upholstered(s,...q))
  painting(s,5.68,2.53,-5.84,1.43,1.1)
  painting(s,6.86,2.47,-1.38,1.83,1.34,-PI/2)
  hearth(s)

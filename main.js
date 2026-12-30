@@ -77,7 +77,7 @@ function showFace(i){if(typeof i==='string')return '<img alt="'+esc(i)+'" src="'
 const modes={animals:'Hayvanlar',celebs:'Türk Ünlüler',custom:'Süper Kahraman',party:'Alın Kartı',uno:'Uno',hide:'Saklambaç'}
 function preview(){
  if(s.mode==='hide'){
-  panel('preview','Eşya Saklambacı','<p>Biri ebe olur, gerisi eşyaya dönüşüp saklanır. Ev, salon, mutfak, market, sinema ve bahçe oyun alanı.</p><p><b>Saklanan:</b> '+HIDE+' saniyen var. Bir eşyaya bak, <b>E</b> ile o eşyaya dönüş, kalabalığın arasına karış ve kıpırdama. Yürürsen döner, belli olursun. <b>Q</b> ile ıslık çalıp ebeyi kızdırırsan ilk üçünde birer puan alırsın.</p><p><b>Ebe:</b> Asayla tıklayıp şüphelendiğin eşyayı patlat. Gerçek eşya vurursan enerjin azalır, birini bulursan artar. Enerjin ya da süren biterse saklananlar kazanır. 25 saniyede bir herkes ıslık çalar, sesin geldiği yöne git.</p>')
+  panel('preview','Eşya Saklambacı','<p>Biri ebe olur, gerisi eşyaya dönüşüp saklanır. Ev, salon, mutfak, market, sinema ve bahçe oyun alanı.</p><p><b>Saklanan:</b> '+HIDE+' saniyen var. Koltuk, saksı, bank, yastık, çalı… neye bakarsan <b>E</b> ile ona dönüş, yakışacağı bir yere geç ve kıpırdama. Yürürsen döner, belli olursun. <b>Q</b> ile ıslık çalıp ebeyi kızdırırsan ilk üçünde birer puan alırsın.</p><p><b>Ebe:</b> Asayla tıklayıp şüphelendiğin eşyayı patlat. Gerçek eşya vurursan enerjin azalır, birini bulursan artar. Enerjin ya da süren biterse saklananlar kazanır. 25 saniyede bir herkes ıslık çalar, sesin geldiği yöne git.</p>')
   action('content','Tamam',close,'teal');return
  }
  if(s.mode==='uno'){

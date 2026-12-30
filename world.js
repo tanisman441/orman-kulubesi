@@ -13,7 +13,7 @@ import {wheel,emotes,onFoot} from './emotlar.js'
 import {unoTable,unoBack,layout,turnMark} from './unokart.js'
 import {slots,playable} from './uno.js'
 import {hideStage,nameOf} from './esyalar.js'
-import {running,role} from './sakla.js'
+import {running,role,bodyOf} from './sakla.js'
 const $=id=>document.getElementById(id)
 export function world({state,go,send,pick,seat,act,sound}){
  const canvas=$('world'),scene=new T.Scene(),camera=new T.PerspectiveCamera(61,1,.03,54)
@@ -39,7 +39,7 @@ export function world({state,go,send,pick,seat,act,sound}){
   m.userData.id=i;hitboxes.push(m)
  }
  const uno=unoTable(scene,unoBack()),isUno=()=>state()?.mode==='uno',myCards=()=>{const g=state();return g.uno?slots(g.uno):new Map()}
- const hunt=hideStage(scene,knocks,()=>{renderer.shadowMap.needsUpdate=true});let zapAt=0
+ const hunt=hideStage(scene,knocks,()=>{renderer.shadowMap.needsUpdate=true},()=>things);let zapAt=0
  const mark=turnMark(scene);let unoKey='',unoHits=[]
  function aimed(){ // nişandaki kart; Uno'da yalnızca dolu yuvalar ve çekme destesi (24)
   if(state()?.mode==='party')return -1
@@ -384,7 +384,7 @@ export function world({state,go,send,pick,seat,act,sound}){
   if(prop)pose=0
   tp=(third||!!pose||mirror||prop)&&!sit&&part!=='seeker'
   focus+=((sit?1:0)-focus)*e
-  const height=(prop?1.25:rest>=0?1.5:low?1.12:1.74)+y+(sit||rest>=0?0:prevG)+(walk?.031*sin((run?15:11)*t):0)
+  const height=(prop?Math.max(1.25,bodyOf(me.prop)[1]+.35):rest>=0?1.5:low?1.12:1.74)+y+(sit||rest>=0?0:prevG)+(walk?.031*sin((run?15:11)*t):0)
   camTarget.set(sit?sin(a)*2.62:x,sit?1.62:height,sit?cos(a)*2.62:z)
   camPos.lerp(camTarget,sit||rest>=0||focus>.03?e:1-Math.exp(-dt*23))
   camera.position.copy(camPos);camera.position.y+=.54*sin(focus*PI)
@@ -449,7 +449,7 @@ export function world({state,go,send,pick,seat,act,sound}){
   board_(g.people)
   camera.updateMatrixWorld()
   ;(g.items||[]).forEach((o,k)=>{
-   const m=things[k],f=flying.get(k);m.visible=true
+   const m=things[k],f=flying.get(k);m.visible=!(part&&g.hide.gone.includes(k+3000));if(!m.visible)return
    if(f){
     const q=(t-f.t)*20,n=f.path.length/3-1
     if(q>=n){flying.delete(k);m.position.set(o.x,o.y,o.z);m.rotation.set(0,isDart(k)?PI:m.rotation.y,0);return}

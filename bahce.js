@@ -25,7 +25,6 @@ export function yard(scene){
  // ağaçlar, çalılar, çiçekler
  for(const [x,z] of trees){cyl(s,'#83552c',x,1.1,z,.13,2.3,.2);for(const [dx,y,dz,r] of [[0,3,0,1.15],[.65,2.5,.3,.8],[-.6,2.6,-.2,.85],[.1,3.8,.1,.75]])egg(s,pick(['#5c9c4a','#6fb055','#7dbb58']),x+dx,y,z+dz,r,r*.85,r);if(rnd()<.5)for(let i=0;i<6;i++){const a=i*1.05;egg(s,'#e2503b',x+cos(a),2.7+.5*sin(i*2.1),z+sin(a),.09)}}
  for(let i=0;i<90;i++){const side=i%3,x=side===0?x0+.6+rnd()*.5:side===1?x1-.6-rnd()*.5:x0+rnd()*34,z=side===2?z1-.6-rnd()*.5:16+rnd()*23;if(x<-15&&z>16.8&&z<26.4)continue;const c=pick(['#f4d35e','#e5738a','#fff8ea','#c79be8','#ef8c39']);cyl(s,'#5c8f3c',x,.12,z,.012,.24);for(let k=0;k<5;k++)egg(s,c,x+.05*cos(k*1.256),.25,z+.05*sin(k*1.256),.036,.022,.036,7);egg(s,'#f0b13f',x,.26,z,.028)}
- for(const [x,z] of [[-5.9,16],[5.9,16],[-5.9,21.3],[5.9,21.3],[16.2,20]])for(let k=0;k<3;k++)egg(s,pick(['#5c9c4a','#7dbb58']),x+k*.28-.28,.32,z+rnd()*.2,.42,.38,.4)
  // havuz
  const [a,b,c,d]=pool,bowl=new T.PlaneGeometry(b-a,d-c,54,48);bowl.rotateX(-PI/2);const P=bowl.attributes.position;for(let i=0;i<P.count;i++)P.setY(i,ground(Math.max(a+1e-3,Math.min(b-1e-3,P.getX(i)+(a+b)/2)),Math.max(c+1e-3,Math.min(d-1e-3,P.getZ(i)+(c+d)/2))));bowl.computeVertexNormals()
  const tiles=tex(256,256,g=>{g.fillStyle='#7fd3e6';g.fillRect(0,0,256,256);g.strokeStyle='#ffffff88';g.lineWidth=5;for(let i=0;i<=4;i++){g.strokeRect(i*64,-4,64,264);g.strokeRect(-4,i*64,264,64)}});tiles.wrapS=tiles.wrapT=T.RepeatWrapping;tiles.repeat.set(9,8);grassTex.wrapS=grassTex.wrapT=T.RepeatWrapping
@@ -47,9 +46,6 @@ export function yard(scene){
  const [tx,tz,tr]=tramp;cyl(s,'#2f3b52',tx,.47,tz,tr-.15,.05,tr-.15,40);ring(s,'#3b8ac0',tx,.49,tz,tr-.08,.12);for(let i=0;i<8;i++){const q=i*TAU/8;cyl(s,'#8fa0a0',tx+(tr-.1)*cos(q),.23,tz+(tr-.1)*sin(q),.04,.46)}
  const [px,pz]=pedestal;cyl(s,'#5c4376',px,.42,pz,.2,.84,.27);cyl(s,'#efac46',px,.87,pz,.27,.08);glow(scene,px,1.35,pz,1.5,0xb98cff,.4)
  // banklar, şezlonglar, mangal, şemsiyeli masa
- for(const [x,z,q] of benches){const o=group(s,x,0,z,q);for(let i=0;i<3;i++)box(o,'@#c98a55',0,.48,-.2+i*.2,1.8,.06,.17,.01);for(let i=0;i<2;i++)box(o,'@#c98a55',0,.75+i*.22,-.32,1.8,.16,.05,.01);for(const k of [-1,1])box(o,nut,k*.75,.45,-.08,.08,.9,.5)}
- loungers.forEach(([x,z],i)=>{const c=['#e5738a','#f4d35e','#69cbd8'][i];box(s,white,x,.27,z+.1,.72,.08,1.25,.02);box(s,c,x,.34,z+.1,.64,.09,1.2,.03);const q=box(s,c,x,.62,z+.92,.64,.09,.75,.03);q.rotation.x=-.95;for(const k of [-1,1])for(const m of [-.4,.6])box(s,white,x+k*.3,.12,z+m,.06,.24,.06)})
- cyl(s,'#2b2430',grill[0],.72,grill[1],.42,.3,.34);cyl(s,'#8fa0a0',grill[0],.88,grill[1],.4,.02);for(let i=0;i<3;i++)bar(s,'#2b2430',[grill[0],.6,grill[1]],[grill[0]+.35*cos(i*2.09),0,grill[1]+.35*sin(i*2.09)],.025);for(let i=0;i<4;i++)egg(s,'#8a4a2a',grill[0]-.2+i*.13,.93,grill[1]+.1*(i%2?1:-1),.05,.045,.13)
  cyl(s,oak,parasol[0],.72,parasol[1],.62,.07);cyl(s,white,parasol[0],1.25,parasol[1],.035,2.5);for(let i=0;i<8;i++){const c=new T.Mesh(new T.ConeGeometry(1.7,.6,1,1,true,i*TAU/8,TAU/8),new T.MeshStandardMaterial({color:i%2?'#e2503b':white,side:T.DoubleSide}));c.position.set(parasol[0],2.5,parasol[1]);c.castShadow=true;s.add(c)}
  // çatılar
  const roof=(x,z,w,l,y,h)=>{for(const k of [-1,1]){const q=box(s,'#b5533a',x+(w?0:0),y+h/2,z+k*l/4,w+.6,.14,Math.hypot(l/2,h)+.35);q.rotation.x=k*Math.atan2(h,l/2);q.castShadow=false}}
@@ -73,9 +69,7 @@ export function yard(scene){
   const o=group(scene),col='#4a3560',{x,y,z,w}=screen,h=w*9/16
   shell(o,-26,-17,17,26,['@#5a3322','@#4d2a1c','@#643a27']);wall(o,col,-17,21.5,9,true,2);wall(o,col,-26,21.5,9,true);wall(o,col,-21.5,17,9,false);wall(o,col,-21.5,26,9,false)
   box(o,'#15101c',x-.06,y,z,.08,h+.3,w+.3,.02);for(const k of [-1,1])for(let i=0;i<4;i++)box(o,i%2?'#9a2f3c':'#b43e4c',x+.05,2.3,z+k*(w/2+.3+i*.13),.16,4.3,.14,.05)
-  sofas.slice(10).forEach(q=>upholstered(o,...q))
   box(o,'#7a2438',-20.4,.006,21.5,6.6,.012,1.5)
-  const pop=group(o,-17.8,0,24.9);box(pop,'#c93a2c',0,.55,0,.9,1.1,.8,.03);box(pop,white,0,1.12,0,1,.07,.9,.02);for(let i=0;i<34;i++)egg(pop,pick(['#fff3c4','#ffe08a']),rnd()*.7-.35,1.2+rnd()*.22,rnd()*.6-.3,.06)
   for(const [px,pz] of [[-24.8,17.7],[-24.8,25.3]])pot(o,px,0,pz,1.7)
   sign(o,'Bahçe',-17.2,3.25,21.5,-PI/2,1.4);sign(o,'Sinema',-16.8,3.25,21.5,PI/2,1.6)
   light(scene,-19.5,3.4,21.5,0xffc9a0,6,8);batch(o)

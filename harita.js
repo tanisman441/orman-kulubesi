@@ -21,6 +21,9 @@ const kitchen=[0,1,2,3].map(k=>[-10.4+1.25*sin(k*PI/2+PI/4),12.5+1.25*cos(k*PI/2
 const desk=[[-.38,.97,PI],[.38,.97,PI],[1.45,-.09,-PI/2]].map(([dx,dz,a])=>[...turn(-3.6,-3.85,-.28,dx,dz),a-.28])
 // koltuklar: x, z, yön, üçlü mü
 export const sofas=[[5.42,-3.26,-.76,0],[4.01,4.88,PI,1],[-5.83,.72,PI/2,0],[-4,14,PI,1],[-6.05,12.4,PI/2,0],[4,14,PI,1],[6.05,12.4,-PI/2,0],[-5.95,8.4,PI/2,0],[13,14,PI,1],[9.6,14,PI,1],...[[-21.6,19.5],[-21.6,23.5],[-19.2,19.5],[-19.2,23.5]].map(([x,z])=>[x,z,-PI/2,1])]
+export const bushes=[[-5.9,16],[5.9,16],[-5.9,21.3],[5.9,21.3],[16.2,20]]
+// evin kendi eşyaları (tür numarası sakla.js'teki listede): hep çizilir, saklambaçta kılık olur ve patlar
+export const fixtures=[...sofas.map(([x,z,a,two])=>[two?21:20,x,z,a]),...benches.map(([x,z,a])=>[22,x,z,a]),...loungers.map(([x,z],i)=>[23+i,x,z,0]),...bushes.map(([x,z])=>[26,x,z,0]),[27,...grill,0],[28,-17.8,24.9,0],[29,4.2,7.6,0],[30,-13.4,13.55,PI/2]]
 export const screen={x:-25.8,y:2.45,z:21.5,w:6.6}
 // devrilebilenler: tür, x, z, y, boy, renk/çiçek, yön
 export const movers=[
@@ -40,7 +43,11 @@ const solid=[[0,0,1.75],...angles.map(a=>[sin(a)*2,cos(a)*2,.54]),[-4.65,-.89,.6
 // devrilenlerin yeri asayla değişebilir; engel de onunla taşınır
 const homes=movers.map(m=>[m.x,m.z,m.y,m.h]),marks=movers.map(m=>{const on=m.y===0&&(m.z>6||m.k==='chair'),e=[on?m.x:999,m.z,m.k==='chair'?.42:m.r*.8];solid.push(e);return [e,on]})
 let lost=new Set() // saklambaçta patlatılanlar
-export const applyGone=a=>{lost=new Set((a||[]).filter(k=>k>999).map(k=>k-1000))}
+const open=new Set();let freed=[];export const applyGone=a=>{
+ freed=(a||[]).filter(k=>k>1999&&k<2003).map(k=>fixtures[k-2000])
+ lost=new Set((a||[]).filter(k=>k>999&&k<2000).map(k=>k-1000));open.clear()
+ for(const k of a||[])if(k>1999&&k<3000){const [,x,z]=fixtures[k-2000];blocks.forEach((b,i)=>{if(x>b[0]&&x<b[1]&&z>b[2]&&z<b[3])open.add('b'+i)});solid.forEach((q,i)=>{if(q[0]===x&&q[1]===z)open.add('s'+i)})}
+}
 export function applyMoved(o){
  movers.forEach((m,j)=>{const q=o?.[j],[hx,hz,hy,hh]=homes[j];[m.x,m.z]=q||[hx,hz];m.y=q?0:hy;m.h=hh-hy+m.y;m.a2=q?.[2];const [e,on]=marks[j];e[0]=!lost.has(j)&&(q||on)?m.x:999;e[1]=m.z;rests.forEach(r=>{if(r[4]===j){r[0]=m.x;r[1]=m.z;r[2]=q?q[2]:m.a}})})
 }
@@ -61,9 +68,9 @@ export const inside=(x,z,r=0,y=0)=>rooms.some(([a,b,c,d])=>x>a+.15+r&&x<b-.15-r&
  y<2.6&&doors.some(([a,b,s])=>{const [u,v]=s?[z-b,x-a]:[x-a,z-b];return abs(u)<.95-r&&abs(v)<.5+r})
 export function clear(x,z){
  if(bars(x,z))return false
- if(solid.some(([a,b,r])=>hypot(x-a,z-b)<r+.245))return false
- if(z<5.24&&abs(x)<6.06&&z>-5.24)return !(x<-1.51&&z< -2.24)&&!(x>-.34&&z<-4.57)&&!(x>4.28&&z< -2.22)&&!(x>2.26&&z>3.92)&&!(x< -5&&z>-.46)&&!(abs(x)>5.44&&(abs(z)>1.15||x>0))
- return (z>6||z>5.2&&abs(x)<.66)&&inside(x,z,.3)&&!blocks.some(([a,b,c,d])=>x>a-.245&&x<b+.245&&z>c-.245&&z<d+.245)
+ if(solid.some(([a,b,r],i)=>!open.has('s'+i)&&hypot(x-a,z-b)<r+.245))return false
+ if(z<5.24&&abs(x)<6.06&&z>-5.24)return freed.some(f=>hypot(x-f[1],z-f[2])<1.2)||!(x<-1.51&&z< -2.24)&&!(x>-.34&&z<-4.57)&&!(x>4.28&&z< -2.22)&&!(x>2.26&&z>3.92)&&!(x< -5&&z>-.46)&&!(abs(x)>5.44&&(abs(z)>1.15||x>0))
+ return (z>6||z>5.2&&abs(x)<.66)&&inside(x,z,.3)&&!blocks.some(([a,b,c,d],i)=>!open.has('b'+i)&&x>a-.245&&x<b+.245&&z>c-.245&&z<d+.245)
 }
 export const atTable=p=>!!p.sit&&!p.up
 export const spot=p=>atTable(p)?[sin(angles[p.seat])*1.965,cos(angles[p.seat])*1.965]:p.rest>=0?rests[p.rest]:[p.x,p.z]
